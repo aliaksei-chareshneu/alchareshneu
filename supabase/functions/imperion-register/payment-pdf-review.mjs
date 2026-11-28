@@ -127,21 +127,26 @@ async function pageText(raw,bytes){
   }
   return pieces.join(' ');
 }
-/** No OCR, remote requests, PDF script execution, bank or booking claim. */
-export async function inspectPaymentPdf(bytes,quote){
+/** Shared structural validation; safe for manual uploads without an approved quote. */
+export function validatePaymentPdfStructure(bytes){
   if(!(bytes instanceof Uint8Array)||bytes.length<100||bytes.length>MAX_INPUT)
     throw Error('INVALID_PDF_SIZE');
-  if(!quote||!Number.isSafeInteger(quote.amountCzk)||quote.amountCzk<1||
-     !/^CZ\d{22}$/.test(String(quote.iban||''))||
-     !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(String(quote.reference||''))||
-     typeof quote.recipient!=='string'||!quote.recipient.trim())
-    throw Error('INVALID_APPROVED_QUOTE');
   const raw=latin1.decode(bytes);
   if(!/^%PDF-(?:1\.[0-7]|2\.0)\b/.test(raw.slice(0,12))||
      !/%%EOF(?:\s|\x00)*$/.test(raw.slice(-4096)))
     throw Error('INVALID_PDF_STRUCTURE');
   if(/\/(?:Encrypt|JavaScript|JS|Launch|EmbeddedFile|OpenAction|AA|RichMedia|XFA)\b/i.test(raw))
     throw Error('UNSAFE_PDF_FEATURE');
+  return raw;
+}
+/** No OCR, remote requests, PDF script execution, bank or booking claim. */
+export async function inspectPaymentPdf(bytes,quote){
+  if(!quote||!Number.isSafeInteger(quote.amountCzk)||quote.amountCzk<1||
+     !/^CZ\d{22}$/.test(String(quote.iban||''))||
+     !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(String(quote.reference||''))||
+     typeof quote.recipient!=='string'||!quote.recipient.trim())
+    throw Error('INVALID_APPROVED_QUOTE');
+  const raw=validatePaymentPdfStructure(bytes);
   const text=folded(await pageText(raw,bytes));
   const compact=text.replace(/[^A-Z0-9]/g,'');
   const expectedRef=quote.reference.replace(/-/g,'').toUpperCase();
