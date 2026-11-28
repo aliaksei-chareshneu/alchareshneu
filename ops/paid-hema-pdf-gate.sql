@@ -111,24 +111,18 @@ BEGIN
     length(v_email) NOT BETWEEN 5 AND 254 OR
     length(p_cart->>'phone') NOT BETWEEN 7 AND 35 OR
     (v_age='under18' AND (length(coalesce(v_guardian,'')) < 3 OR length(coalesce(v_guardian_phone,'')) < 7))
-    OR (p_cart->>'cartTokenHash') !~ '^[0-9a-f]{64}
-
-    OR (p_cart->>'paymentVariableSymbol') !~ '^[1-9][0-9]{9}
-
+    OR (p_cart->>'cartTokenHash') !~ '^[0-9a-f]{64}$'
+    OR (p_cart->>'paymentVariableSymbol') !~ '^[1-9][0-9]{9}$'
   THEN RAISE EXCEPTION 'invalid_cart_fields'; END IF;
   IF (SELECT count(DISTINCT x->>'eventId') FROM jsonb_array_elements(p_items) x) <> v_count
   THEN RAISE EXCEPTION 'duplicate_cart_items'; END IF;
 
   -- Validate ALL items before a single insert; unique-index conflict aborts the whole transaction.
   FOR item IN SELECT value FROM jsonb_array_elements(p_items) LOOP
-    IF (item->>'eventId') !~ '^[A-Za-z0-9-]{2,100}
- OR
-       (item->>'resumeTokenHash') !~ '^[0-9a-f]{64}
- OR
-       (item->>'statusTokenHash') !~ '^[0-9a-f]{64}
- OR
-       (item->>'variableSymbol') !~ '^[1-9][0-9]{9}
- OR
+    IF (item->>'eventId') !~ '^[A-Za-z0-9-]{2,100}$' OR
+       (item->>'resumeTokenHash') !~ '^[0-9a-f]{64}$' OR
+       (item->>'statusTokenHash') !~ '^[0-9a-f]{64}$' OR
+       (item->>'variableSymbol') !~ '^[1-9][0-9]{9}$' OR
        (item->>'tier') NOT IN ('STANDARD','SENIOR','STARTER4')
     THEN RAISE EXCEPTION 'invalid_item'; END IF;
     SELECT * INTO ev FROM public.imperion_rsvp_events
