@@ -15,7 +15,7 @@ var TALLY_WEBHOOK_SECRET = PropertiesService.getScriptProperties().getProperty('
 // Живая годовая форма регистрации (Google Form) — ОДНА постоянная ссылка на все события.
 // Список дат/поездок внутри формы поддерживаешь сам через свой FormApp-скрипт,
 // добавляя/убирая чекбоксы по мере того как события появляются/проходят.
-var REGISTRATION_FORM_URL   = 'https://docs.google.com/forms/d/e/1FAIpQLScEaxLcoHw9NgWpPi1oV9HkGOtczIN4HgD__plLSBtnTJ-Dcg/viewform'; // .../forms/d/e/.../viewform
+var REGISTRATION_FORM_URL   = 'https://aliaksei-chareshneu.github.io/alchareshneu/register/'; // canonical PDF-gated registration
 
 // Facebook Pages autoposting. Credentials are kept only in Script Properties.
 // Per-community keys:
@@ -564,6 +564,12 @@ function doPost(e) {
     }
 
     var eventId = byLabel['event_id'] || '';
+    // Tally does not implement the private PDF gate; accept only explicitly free events.
+    if (!legacyEventExplicitlyFree_(ss, eventId)) {
+      return ContentService.createTextOutput(JSON.stringify({ok:false,error:'canonical_form_required',
+        registrationUrl:REGISTRATION_FORM_URL+'?event='+encodeURIComponent(String(eventId))}))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
     var eventDate = lookupEventDate(ss, eventId);
     var retentionUntil = eventDate ? new Date(eventDate.getTime() + 90 * 24 * 60 * 60 * 1000) : '';
 
@@ -613,6 +619,16 @@ function doPost(e) {
   }
 }
 
+function legacyEventExplicitlyFree_(ss,eventId) {
+  if (!/^[A-Za-z0-9-]{2,100}$/.test(String(eventId))) return false;
+  var sheet=ss.getSheetByName(EVENTS_SHEET_NAME);
+  if (!sheet) return false;
+  var data=sheet.getDataRange().getValues(), headers=data[0]||[];
+  var id=headers.indexOf('Event_ID'),price=headers.indexOf('Price_CZK'),status=headers.indexOf('Status');
+  if (id<0||price<0||status<0) return false;
+  var matches=data.slice(1).filter(function(row){return String(row[id])===String(eventId);});
+  return matches.length===1 && String(matches[0][status])==='Active' && regpExplicitlyFree_(matches[0][price]);
+}
 function lookupEventDate(ss, eventId) {
   var sheet = ss.getSheetByName(EVENTS_SHEET_NAME);
   var headerMap = getHeaderMap(sheet);
