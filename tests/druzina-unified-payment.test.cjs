@@ -156,7 +156,8 @@ test('QR Platba instruction is unique, amount-locked, and cannot substitute bank
 
 test('already-transferred PDF is private, manually reviewed, and excluded from bank automation',()=>{
  for(const part of ["if(action==='manual_proof'){",
-   "if((isOsVc&&!isOsVcHema)||(!training&&!isOsVcHema)||!proof ||",
+   "if(!proof||!['Družina Moravy, z. s.','Aliaksei Chareshneu (OSVČ)'].includes(String(lookup.data.data_controller)))",
+   "proofRecipient!==expectedRecipient",
    "payment_pdf_review_status:'NEEDS_MANUAL_REVIEW'",
    "payment_pdf_review_flags:['NO_APPROVED_PAYMENT_QUOTE','RECIPIENT_SELF_REPORTED_'+proofRecipient]",
    "payment_bank_check_after:null",
