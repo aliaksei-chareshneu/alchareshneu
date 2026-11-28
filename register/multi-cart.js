@@ -22,10 +22,10 @@ uk:{title:'Оберіть тренування',hint:'Виберіть одну 
 };
 const Q=()=>QUICK[lang()]||QUICK.cs;
 const SHORT={
-cs:{title:'Vybrané tréninky',session:'Trénink HEMA',seniorWhy:'Jak získat Senior?',planWhy:'Permanentka Starter 4 · 800 Kč',terms:'Platba a další informace',after:'Registrace bez platby. Platební údaje až po potvrzení.',noPack:'Permanentka nyní nejde použít na tuto kombinaci termínů. Individuální podmínky zůstávají platné.',price:'Celkem',submit:'Pokračovat v registraci →',status:'Žádost přijata. O podmínkách platby vás informujeme.'},
-en:{title:'Your training dates',session:'HEMA training',seniorWhy:'How to qualify for Senior',planWhy:'Starter 4 pass · 800 CZK',terms:'Payment and details',after:'Register first; payment details follow approval.',noPack:'The pass cannot currently be applied to these dates. Existing individual terms remain valid.',price:'Total',submit:'Continue registration →',status:'Request received. Payment details follow confirmation.'},
-ru:{title:'Выбранные тренировки',session:'Тренировка HEMA',seniorWhy:'Как получить Senior?',planWhy:'Абонемент Starter 4 · 800 Kč',terms:'Об оплате и условиях',after:'Запись без оплаты. Реквизиты после подтверждения.',noPack:'На эти даты абонемент пока не применяется. Ранее согласованные условия сохраняются.',price:'Итого',submit:'Продолжить оформление →',status:'Заявка получена. Условия оплаты сообщим после подтверждения.'},
-uk:{title:'Обрані тренування',session:'Тренування HEMA',seniorWhy:'Як отримати Senior?',planWhy:'Абонемент Starter 4 · 800 Kč',terms:'Про оплату та умови',after:'Запис без оплати. Реквізити після підтвердження.',noPack:'Для цих дат абонемент наразі не застосовується. Раніше погоджені умови збережено.',price:'Разом',submit:'Продовжити оформлення →',status:'Заявку отримано. Умови оплати повідомимо після підтвердження.'}
+cs:{title:'Vybrané tréninky',session:'Trénink HEMA',seniorWhy:'Jak získat Senior?',planWhy:'Permanentka Starter 4 · 800 Kč',terms:'Platba a další informace',after:'Přihláška vznikne až po přijetí platného PDF dokladu.',noPack:'Permanentka nyní nejde použít na tuto kombinaci termínů. Individuální podmínky zůstávají platné.',price:'Celkem',submit:'Pokračovat v registraci →',status:'Žádost přijata. O podmínkách platby vás informujeme.'},
+en:{title:'Your training dates',session:'HEMA training',seniorWhy:'How to qualify for Senior',planWhy:'Starter 4 pass · 800 CZK',terms:'Payment and details',after:'Registration is completed only after a valid transfer PDF is received.',noPack:'The pass cannot currently be applied to these dates. Existing individual terms remain valid.',price:'Total',submit:'Continue registration →',status:'Request received. Payment details follow confirmation.'},
+ru:{title:'Выбранные тренировки',session:'Тренировка HEMA',seniorWhy:'Как получить Senior?',planWhy:'Абонемент Starter 4 · 800 Kč',terms:'Об оплате и условиях',after:'Регистрация завершится только после приёма действительного PDF перевода.',noPack:'На эти даты абонемент пока не применяется. Ранее согласованные условия сохраняются.',price:'Итого',submit:'Продолжить оформление →',status:'Заявка получена. Условия оплаты сообщим после подтверждения.'},
+uk:{title:'Обрані тренування',session:'Тренування HEMA',seniorWhy:'Як отримати Senior?',planWhy:'Абонемент Starter 4 · 800 Kč',terms:'Про оплату та умови',after:'Реєстрація завершиться лише після отримання чинного PDF переказу.',noPack:'Для цих дат абонемент наразі не застосовується. Раніше погоджені умови збережено.',price:'Разом',submit:'Продовжити оформлення →',status:'Заявку отримано. Умови оплати повідомимо після підтвердження.'}
 };
 const U=()=>SHORT[lang()]||SHORT.cs;
 const FLOW={
@@ -203,7 +203,8 @@ function render(){
  }
  if(typeof refreshOptIns==='function')refreshOptIns();
  const detail=byId('rsvpDetails');if(detail&&multi)detail.hidden=false;
- if(all.some(isHEMA)&&byId('paymentProof'))byId('paymentProof').required=false;
+ // The first step obtains a private payment draft; the final upload is mandatory.
+  if(all.some(isHEMA)&&byId('paymentProof')&&!byId('paymentProofField')?.hidden&&byId('paymentResumeToken')?.value.trim())byId('paymentProof').required=true;
  const pay=byId('trainingPayment');if(pay&&multi&&all.some(isHEMA))pay.hidden=true;
  else if(pay&&all.length===1&&isHEMA(all[0])&&all[0].trainingPayment)pay.hidden=false;
  const submit=byId('submit');if(submit&&all.some(isHEMA)){submit.disabled=false;submit.textContent=U().submit;}
@@ -253,7 +254,14 @@ function receiptArea(){const result=byId('result');result.hidden=false;result.re
 function showError(where,e){where.append(elt('p','event-state',e.message==='quote_changed'?C().priceChanged:C().error+' ('+String(e.message||'error')+')'));}
 function auth(){const v=values();return {firstName:v.firstName,lastName:v.lastName,email:v.email,cartId:resumeId.value.trim(),cartToken:resumeToken.value.trim()};}
 function showReceipt(payload,requested){cartReceipt=payload;
- const c=C(),result=receiptArea();result.append(elt('h3','',U().status),elt('p','cart-footer-note',c.save));
+ const c=C(),result=receiptArea();
+ const draft=payload.status==='PAYMENT_DRAFT'||payload.registrationCompleted===false;
+ const draftTitle={cs:'Rozpracovaná platba – nejste přihlášeni',en:'Payment draft – not registered',
+   ru:'Черновик оплаты — вы ещё не зарегистрированы',uk:'Чернетка оплати — ви ще не зареєстровані'}[lang()];
+ const completedTitle={cs:'Přihláška s PDF přijata',en:'Registration with PDF received',
+   ru:'Регистрация с PDF принята',uk:'Реєстрацію з PDF прийнято'}[lang()];
+ const heading=elt('h3','',draft?draftTitle:U().status);result.append(heading,elt('p','cart-footer-note',c.save));
+ if(draft)result.append(elt('p','event-state',U().after));
  const codes=elt('details','cart-codes');codes.append(elt('summary','',Q().details));result.append(codes);
  const records=[[c.id,payload.cartId],[c.token,payload.cartToken]];
  for(const s of payload.secrets||[])records.push([c.individual+' · '+(eventTitle(eventById(s.eventId))||s.eventId),s.resumeToken]);
@@ -262,10 +270,10 @@ function showReceipt(payload,requested){cartReceipt=payload;
  result.append(elt('p','',Q().pdf));
  resumeId.value=payload.cartId;resumeToken.value=payload.cartToken;
  if(payload.controller==='Aliaksei Chareshneu (OSVČ)'&&values().rsvp==='YES'){
-   result.append(btn(c.check,()=>getQuote(result)));
+   result.append(btn(c.check,()=>getQuote(result,heading,completedTitle)));
  }else result.append(elt('p','cart-footer-note',U().after));
 }
-function showPayment(where,payload){cartQuote=payload.cartPayment;const c=C();const p=payload.cartPayment;
+function showPayment(where,payload,heading,completedTitle){cartQuote=payload.cartPayment;const c=C();const p=payload.cartPayment;
  const panel=elt('div','cart-bank');panel.append(elt('h3','',c.bank),
    elt('p','',p.recipient+' · '+money(p.totalCzk)),
    elt('code','',p.iban+' · VS: '+p.variableSymbol+' · '+p.paymentReference));
@@ -276,7 +284,7 @@ function showPayment(where,payload){cartQuote=payload.cartPayment;const c=C();co
  panel.append(btn(c.sendProof,async()=>{
    const file=input.files?.[0];if(!file||file.size<100||file.size>5*1024*1024||!file.name.toLowerCase().endsWith('.pdf')){panel.append(elt('p','',c.proof));return;}
    try{const response=await post({...auth(),action:'cart_proof',quotedTotalCzk:p.totalCzk},file);
-     if(response.paymentEvidenceStatus==='PROOF_RECEIVED'){panel.append(elt('p','',c.proofSaved));input.disabled=true;}}
+     if(response.paymentEvidenceStatus==='PROOF_RECEIVED'){panel.append(elt('p','',c.proofSaved));input.disabled=true;if(heading)heading.textContent=completedTitle;}}
    catch(e){showError(panel,e);}
  }));
  panel.append(btn(c.status,async()=>{
@@ -285,11 +293,11 @@ function showPayment(where,payload){cartQuote=payload.cartPayment;const c=C();co
  }));
  where.append(panel);
 }
-async function getQuote(parent){const where=parent||receiptArea();
+async function getQuote(parent,heading,completedTitle){const where=parent||receiptArea();
  if(!resumeId.value.trim()||!resumeToken.value.trim()){where.append(elt('p','',C().save));return;}
  if(currentEvents().some(e=>e.category==='HEMA Training'&&e.data_controller==='Aliaksei Chareshneu (OSVČ)')&&!approved.checked){resume.open=true;where.append(elt('p','',C().accept));return;}
  try{const response=await post({...auth(),action:'cart_quote',osvcSellerConsent:approved.checked});
-   showPayment(where,response);
+   showPayment(where,response,heading,completedTitle);
  }catch(e){where.append(elt('p','event-state',C().quotePending+' ('+String(e.message||'')+')'));}
 }
 form.addEventListener('submit',async event=>{
