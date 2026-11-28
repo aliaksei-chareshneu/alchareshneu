@@ -74,7 +74,10 @@ test('the resume code enforces server-side tier approval and no duplicate intake
   "Date.now()>=Date.parse(event.begins_at)"]){
   assert.ok(edge.includes(needle),needle);
  }
- assert.ok(edge.includes("new TextDecoder().decode(bytes.slice(0,5))!=='%PDF-'"));
+ assert.ok(edge.includes('validatePaymentPdfStructure(bytes)'));
+ const pdfSource=fs.readFileSync('supabase/functions/imperion-register/payment-pdf-review.mjs','utf8');
+ assert.ok(pdfSource.includes('INVALID_PDF_STRUCTURE'));
+ assert.ok(pdfSource.includes('UNSAFE_PDF_FEATURE'));
  assert.ok(!edge.includes('bank_verified_at:new Date()'));
 });
 test('one canonical form on all locales, including quote verification before PDF',()=>{
