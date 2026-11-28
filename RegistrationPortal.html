@@ -204,6 +204,13 @@ $('regform').addEventListener('submit',function(e){
  $('submit').disabled=true;$('submit').textContent=t[activeLang].loadingSubmit;
  google.script.run.withSuccessHandler(function(result){
   $('submit').disabled=false;$('submit').textContent=t[activeLang].submit;
+  if(result?.status==='CANONICAL_FORM_REQUIRED' && typeof result.registrationUrl==='string' &&
+    /^https:\/\/aliaksei-chareshneu\.github\.io\/alchareshneu\/register\/\?event=/.test(result.registrationUrl)){
+    showMsg(({cs:'Dokončete placenou přihlášku s PDF na hlavním webu.',en:'Complete paid registration with a PDF on the main website.',ru:'Завершите платную регистрацию с PDF на основном сайте.',uk:'Завершіть платну реєстрацію з PDF на головному сайті.'})[activeLang],false);
+    var link=document.createElement('a');link.href=result.registrationUrl;link.target='_blank';link.rel='noopener noreferrer';
+    link.textContent=({cs:'Přejít k přihlášce',en:'Open registration',ru:'Открыть регистрацию',uk:'Відкрити реєстрацію'})[activeLang];
+    $('message').appendChild(document.createElement('br'));$('message').appendChild(link);return;
+  }
   if(!result||!result.ok||!result.recorded){showMsg(t[activeLang].error,true);return;}
   $('regform').classList.add('hide');$('thanks').classList.remove('hide');
   $('savedtext').textContent=t[activeLang].savedOk+(result.needsGuardian?' '+t[activeLang].guardian:'');
