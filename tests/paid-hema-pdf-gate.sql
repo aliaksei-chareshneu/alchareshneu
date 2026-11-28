@@ -35,9 +35,15 @@ INSERT INTO public.imperion_rsvp_events(event_id,category,community,price_czk,da
  VALUES ('HEMA-QA','HEMA Training','Družina Moravy',240,'Aliaksei Chareshneu (OSVČ)'),
  ('HEMA-QA-2','HEMA Training','Družina Moravy',240,'Aliaksei Chareshneu (OSVČ)'),
  ('HEMA-FREE','HEMA Training','Družina Moravy',0,'Aliaksei Chareshneu (OSVČ)'),
- ('OTHER-QA','Hike','BrnoWalkers',240,'Aliaksei Chareshneu (OSVČ)');
+ ('OTHER-QA','Hike','BrnoWalkers',240,'Aliaksei Chareshneu (OSVČ)'),
+ ('WALK-QA','Guided Walk','BrnoWalkers',190,'Aliaksei Chareshneu (OSVČ)'),
+ ('WORKSHOP-QA','Workshop','Other',600,'Aliaksei Chareshneu (OSVČ)'),
+ ('QUEST-QA','Children''s Quest','Družina Moravy',350,'Družina Moravy, z. s.'),
+ ('TOUR-QA','Tour','BrnoWalkers',200,'Aliaksei Chareshneu (OSVČ)'),
+ ('FREE-WALK-QA','Hike','BrnoWalkers',0,'Aliaksei Chareshneu (OSVČ)'),
+ ('FUTURE-TYPE-QA','Future category','Other',1,'Družina Moravy, z. s.');
 DO $test$
-DECLARE rid uuid; cid uuid; rs text; outcome jsonb; p text:='2030-01-01/11111111-1111-4111-8111-111111111111.pdf';
+DECLARE rid uuid; cid uuid; rs text; outcome jsonb; ev record; ep text; idx int:=0; p text:='2030-01-01/11111111-1111-4111-8111-111111111111.pdf';
         cartp text:='2030-01-01/22222222-2222-4222-8222-222222222222.pdf';
 BEGIN
  INSERT INTO public.imperion_rsvp_submissions(event_id,rsvp_status,data_controller)
@@ -65,9 +71,33 @@ BEGIN
  INSERT INTO public.imperion_rsvp_submissions(event_id,rsvp_status,data_controller)
  VALUES ('HEMA-FREE','YES','Aliaksei Chareshneu (OSVČ)') RETURNING status INTO rs;
  IF rs <> 'RECEIVED_UNCONFIRMED' THEN RAISE EXCEPTION 'Free HEMA incorrectly blocked'; END IF;
+ -- Price, not category or controller, controls the gate. Every category below
+ -- must fail without a PDF and promote only with a stored same-seller receipt.
+ FOR ev IN SELECT * FROM public.imperion_rsvp_events WHERE event_id IN
+  ('OTHER-QA','WALK-QA','WORKSHOP-QA','QUEST-QA','TOUR-QA','FUTURE-TYPE-QA')
+ LOOP
+  idx:=idx+1; ep:='2030-01-01/'||gen_random_uuid()::text||'.pdf';
+  INSERT INTO public.imperion_rsvp_submissions(event_id,rsvp_status,data_controller)
+   VALUES (ev.event_id,'YES',ev.data_controller) RETURNING id,status INTO rid,rs;
+  IF rs <> 'PAYMENT_DRAFT' THEN RAISE EXCEPTION 'Paid category bypass: %',ev.category; END IF;
+  BEGIN
+   UPDATE public.imperion_rsvp_submissions SET payment_evidence_status='PROOF_RECEIVED',
+    payment_evidence_received_at=now(),payment_pdf_path=ep,payment_pdf_sha256=lpad(idx::text,64,'b') WHERE id=rid;
+   RAISE EXCEPTION 'Missing proof accepted: %',ev.category;
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  INSERT INTO storage.objects VALUES (CASE ev.data_controller WHEN 'Aliaksei Chareshneu (OSVČ)'
+   THEN 'imperion-academy-payment-proofs' ELSE 'imperion-training-payment-proofs' END,ep);
+  UPDATE public.imperion_rsvp_submissions SET payment_evidence_status='PROOF_RECEIVED',
+   payment_evidence_received_at=now(),payment_pdf_path=ep,payment_pdf_sha256=lpad(idx::text,64,'b')
+   WHERE id=rid RETURNING status INTO rs;
+  IF rs <> 'RECEIVED_UNCONFIRMED' THEN RAISE EXCEPTION 'Valid proof rejected: %',ev.category; END IF;
+  IF EXISTS(SELECT 1 FROM public.imperion_rsvp_submissions WHERE id=rid AND bank_verified_at IS NOT NULL)
+   THEN RAISE EXCEPTION 'PDF became bank settlement'; END IF;
+  RAISE NOTICE 'PASS paid category %, no PDF / missing storage / valid private PDF / bank flag',ev.category;
+ END LOOP;
  INSERT INTO public.imperion_rsvp_submissions(event_id,rsvp_status,data_controller)
- VALUES ('OTHER-QA','YES','Aliaksei Chareshneu (OSVČ)') RETURNING status INTO rs;
- IF rs <> 'RECEIVED_UNCONFIRMED' THEN RAISE EXCEPTION 'Non-HEMA incorrectly blocked'; END IF;
+ VALUES ('FREE-WALK-QA','YES','Aliaksei Chareshneu (OSVČ)') RETURNING status INTO rs;
+ IF rs <> 'RECEIVED_UNCONFIRMED' THEN RAISE EXCEPTION 'Free walk incorrectly blocked'; END IF;
  INSERT INTO public.imperion_rsvp_submissions(event_id,rsvp_status,data_controller)
  VALUES ('HEMA-QA','MAYBE','Aliaksei Chareshneu (OSVČ)') RETURNING status INTO rs;
  IF rs <> 'RECEIVED_UNCONFIRMED' THEN RAISE EXCEPTION 'Maybe intent incorrectly blocked'; END IF;
@@ -78,7 +108,7 @@ BEGIN
    'photo','NO','futureUpdates',false),
   jsonb_build_array(
    jsonb_build_object('eventId','HEMA-QA','tier','STANDARD','resumeTokenHash',repeat('c',64),'statusTokenHash',repeat('c',64),'variableSymbol','1234567891'),
-   jsonb_build_object('eventId','HEMA-QA-2','tier','STANDARD','resumeTokenHash',repeat('d',64),'statusTokenHash',repeat('d',64),'variableSymbol','1234567892')
+   jsonb_build_object('eventId','WALK-QA','tier','STANDARD','resumeTokenHash',repeat('d',64),'statusTokenHash',repeat('d',64),'variableSymbol','1234567892')
   )) INTO outcome;
  cid:=(outcome->>'cartId')::uuid;
  IF jsonb_array_length(outcome->'references')<>2 OR
@@ -100,6 +130,6 @@ BEGIN
  IF (SELECT count(*) FROM public.imperion_rsvp_submissions WHERE cart_id=cid
        AND status='RECEIVED_UNCONFIRMED' AND bank_verified_at IS NULL)<>2
    THEN RAISE EXCEPTION 'Cart proof did not complete both items'; END IF;
- RAISE NOTICE 'PASS: no-PDF, direct status, absent object, wrong bucket, stored PDF, bank flag, free, other, maybe, atomic cart, cart without proof, cart promotion';
+ RAISE NOTICE 'PASS: no-PDF, direct status, absent object, wrong bucket, stored PDF, bank flag, free HEMA, free walk, six other paid categories, maybe, mixed-category atomic cart, cart without proof, cart promotion';
 END;
 $test$;
