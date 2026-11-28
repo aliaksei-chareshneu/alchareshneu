@@ -41,22 +41,31 @@
   const MANUAL={
     cs:{label:'Už jste odeslali platbu? Nahrajte povinné PDF potvrzení (max. 5 MB)',
       help:'Pokud jste již poslali peníze na dříve písemně schválený účet, nahrajte zde PDF z banky. Je to jediný přijímaný způsob oznámení převodu. Z této stránky neposílejte novou platbu bez schválení. PDF nezaručuje připsání peněz ani rezervaci.',
-      failed:'PDF se nepodařilo nahrát. Přihláška zůstává uložena. Uchovejte si osobní kód a zkuste PDF přiložit znovu.',
+      failed:'PDF se nepodařilo nahrát. Platební koncept zůstává nedokončený. Uchovejte si osobní kód a zkuste PDF přiložit znovu.',
       payee:'Komu jste již peníze odeslali?',payeeHelp:'Vyberte příjemce existující platby; nejde o nabídku další platby.'},
     en:{label:'Already sent a payment? Upload the REQUIRED bank PDF (max 5 MB)',
       help:'If you already transferred to a previously approved account, upload the bank PDF here. This is the only accepted notification of the transfer. Do not make a new payment based on this page without prior approval. The PDF alone does not confirm bank credit or a place.',
-      failed:'PDF upload failed, but your RSVP was saved. Keep your private code to retry the document upload.',
+      failed:'PDF upload failed; your registration is not yet complete. Keep your private code to retry the document upload.',
       payee:'Who received your existing transfer?',payeeHelp:'Select the actual recipient of the earlier payment. Do not initiate a new transfer.'},
     ru:{label:'Уже отправили перевод? Загрузите ОБЯЗАТЕЛЬНЫЙ PDF из банка (до 5 МБ)',
       help:'Если вы уже перевели деньги на ранее письменно согласованный счёт, загрузите сюда PDF из банка. Только так принимается уведомление о переводе. Не делайте новый перевод по этой странице без согласования. Сам PDF не подтверждает зачисление денег или место.',
-      failed:'PDF не удалось загрузить, но заявка сохранена. Сохраните личный код и повторите загрузку документа.',
+      failed:'PDF не удалось загрузить; регистрация ещё не завершена. Сохраните личный код и повторите загрузку документа.',
       payee:'Кому вы уже переводили деньги?',payeeHelp:'Укажите фактического получателя предыдущего перевода. Это не приглашение к новой оплате.'},
     uk:{label:'Уже відправили переказ? Завантажте ОБОВ’ЯЗКОВИЙ PDF з банку (до 5 МБ)',
       help:'Якщо ви вже переказали гроші на раніше письмово погоджений рахунок, завантажте тут PDF з банку. Це єдине прийнятне повідомлення про переказ. Не сплачуйте наново без погодження. PDF сам по собі не підтверджує зарахування або місце.',
-      failed:'PDF не завантажено, але заявку збережено. Збережіть приватний код і повторіть завантаження документа.',
+      failed:'PDF не завантажено; реєстрацію ще не завершено. Збережіть приватний код і повторіть завантаження документа.',
       payee:'Кому ви вже переказали кошти?',payeeHelp:'Оберіть фактичного одержувача попереднього переказу. Не виконуйте нової оплати.'}
   };
   const $=id=>document.getElementById(id);
+  const requiresPdf=e=>!!e&&(e.paymentProofRequired===true||
+    (e.price_verified===true&&Number.isFinite(Number(e.price_czk))&&Number(e.price_czk)>0));
+  const DRAFT_COPY={
+    cs:'Rozpracovaná platba; přihláška vznikne až po přijetí PDF. Plaťte pouze podle schválených pokynů.',
+    en:'Payment draft; registration is completed only after the PDF is received. Pay only using approved instructions.',
+    ru:'Черновик оплаты; регистрация завершится после принятия PDF. Платите только по согласованным реквизитам.',
+    uk:'Чернетка оплати; реєстрація завершиться після прийняття PDF. Сплачуйте лише за погодженими реквізитами.'
+  };
+  const MANUAL_HEADING={cs:'Platba a povinný PDF doklad',en:'Payment and required PDF',ru:'Оплата и обязательный PDF',uk:'Оплата й обов’язковий PDF'};
   function renderApprovedQr(p){
     const area=$('paymentQrArea'),canvas=$('paymentQrCode'),ref=$('paymentReference');
     if(!area||!canvas||!ref)return;
@@ -92,7 +101,8 @@
     if(!box||!proof||!plan)return;
     const q=event?.trainingPayment,osvc=q?.kind==='OSVC_EVENT';
     const hemaPersonal=osvc&&event?.category==='HEMA Training';
-    box.hidden=!q||mode!=='FORM';
+    const manualOnly=q?.kind==='MANUAL_EVENT';
+    box.hidden=!q||!requiresPdf(event)||mode!=='FORM';
     if(changed){
       clearPrivateQuote(true);
       if($('paymentProofRecipient'))$('paymentProofRecipient').value=event?.data_controller==='Družina Moravy, z. s.'?'DRUZINA':'OSVC';
@@ -115,9 +125,9 @@
       t.notReady=rate.note;
       t.ready=rate.note;
     }
-    if(osvc&&!hemaPersonal)plan.value='STANDARD';
+    if((osvc&&!hemaPersonal)||manualOnly)plan.value='STANDARD';
     if(hemaPersonal&&plan.value==='STARTER4')plan.value='STANDARD';
-    if(plan.closest('.field'))plan.closest('.field').hidden=osvc&&!hemaPersonal;
+    if(plan.closest('.field'))plan.closest('.field').hidden=(osvc&&!hemaPersonal)||manualOnly;
     for(const option of plan.options)option.hidden=hemaPersonal&&option.value==='STARTER4';
     let consentWrap=$('osvcHemaConsentWrap');
     if(!consentWrap){
@@ -134,16 +144,16 @@
     if(changed&&$('osvcHemaSellerConsent'))$('osvcHemaSellerConsent').checked=false;
     if(hemaPersonal&&$('osvcHemaConsentText'))
       $('osvcHemaConsentText').textContent=(HEMA_PERSONAL[lang]||HEMA_PERSONAL.cs).consent;
-    $('trainingPaymentHeading').textContent=t.heading;
+    $('trainingPaymentHeading').textContent=manualOnly?MANUAL_HEADING[lang]:t.heading;
     $('trainingPlanLabel').textContent=t.choose;
     for(const opt of plan.options)opt.textContent=PRICE_NAMES[opt.value]?.[lang]||opt.value;
-    $('trainingPaymentNote').textContent=osvc?t.intro:t.intro+' '+t.late;
+    $('trainingPaymentNote').textContent=manualOnly?DRAFT_COPY[lang]:(osvc?t.intro:t.intro+' '+t.late);
     const prices=(q.tiers||[]).map(p=>{
       const tname=PRICE_NAMES[p.tier]?.[lang]||p.tier;
       return tname+': '+p.baseCzk+' + '+p.surchargeCzk+' = '+p.totalCzk+' Kč';
     });
     $('trainingPaymentAmount').textContent=paidWalk?'190 Kč (by 27 Nov 15:30) / 237,50 Kč (late +25%)':osvc?(q.tiers?.[0]?.totalCzk+' Kč'):prices.join(' · ');
-    $('trainingPaymentInstructions').textContent=q.sessionPaymentOpen?t.ready:t.notReady;
+    $('trainingPaymentInstructions').textContent=manualOnly?DRAFT_COPY[lang]:(q.sessionPaymentOpen?t.ready:t.notReady);
     $('paymentResumeLabel').textContent=t.codeLabel;
     $('paymentResumeHelp').textContent=t.codeHelp;
     $('paymentQuoteButton').textContent=t.check;
@@ -155,13 +165,13 @@
       $('paymentStatusButton').textContent=(STATUS_TEXT[lang]||STATUS_TEXT.cs).statusCheck;
     }
     $('paymentResumeField').hidden=!isGoing;
-    $('paymentQuoteButton').hidden=!isGoing||!token();
+    $('paymentQuoteButton').hidden=!isGoing||!token()||manualOnly;
     const good=!!privateQuote&&privateQuote.eventId===event.event_id&&
       privateQuote.tier===tier()&&privateQuote.code===token()&&
       privateQuote.email===$('email')?.value.trim();
     // Permit document intake for ALREADY completed transfers even before an
     // approved quote. It cannot open payment collection or confirm a seat.
-    const manual=(!osvc||hemaPersonal)&&isGoing;
+    const manual=requiresPdf(event)&&isGoing;
     $('paymentProofField').hidden=!(good||manual);
     proof.required=good;
     $('paymentPdfLabel').textContent=good?t.pdf:(manual?(MANUAL[lang]||MANUAL.cs).label:t.pdf);
@@ -205,7 +215,7 @@
     const quote=privateQuote,proof=$('paymentProof')?.files?.[0];
     if(!proof||proof.size<100||proof.size>5242880||!proof.name.toLowerCase().endsWith('.pdf'))throw Error('invalid_pdf');
     if(!quote){
-      if(event?.trainingPayment?.kind==='OSVC_EVENT'&&event?.category!=='HEMA Training')throw Error('quote_required');
+      if(!requiresPdf(event))throw Error('quote_required');
       const manual=new FormData();
       manual.append('payload',JSON.stringify({...body,action:'manual_proof',
         paymentResumeToken:token(),proofRecipient:$('paymentProofRecipient')?.value||'OSVC'}));
@@ -224,8 +234,7 @@
   }
   // Same existing RSVP endpoint and private one-use code; no duplicate signup.
   async function uploadManualProof(event,body,privateCode,file,proofRecipient='OSVC'){
-    if(!event||(event.trainingPayment?.kind==='OSVC_EVENT'&&event.category!=='HEMA Training')||event.category!=='HEMA Training')
-      throw Error('unsupported_event');
+    if(!requiresPdf(event))throw Error('unsupported_event');
     if(!['OSVC','DRUZINA'].includes(proofRecipient))throw Error('invalid_payee');
     if(!/^[A-Za-z0-9_-]{43}$/.test(privateCode||'')||
        !file||file.size<100||file.size>5242880||!file.name.toLowerCase().endsWith('.pdf'))
@@ -264,15 +273,21 @@
   }
   async function checkQuote(){
     const e=latestEvent,d=copy(),form=$('rsvpForm'),out=$('trainingPaymentPrivate');
-    if(!e||!e.trainingPayment||!token()||!form)return;
-    if(!form.checkValidity()){form.reportValidity();return;}
+    if(!e||!e.trainingPayment||!token()||!form||e.trainingPayment.kind==='MANUAL_EVENT')return;
+    // Obtaining an approved quote precedes PDF upload, so do not validate the final file at this step.
+    const proof=$('paymentProof'),wasRequired=proof?.required;
+    if(proof)proof.required=false;
+    const valid=form.checkValidity();
+    if(!valid)form.reportValidity();
+    if(proof)proof.required=!!wasRequired;
+    if(!valid)return;
     if(document.querySelector('input[name=rsvp]:checked')?.value!=='YES')return;
     const btn=$('paymentQuoteButton');btn.disabled=true;btn.textContent=d.checking;
     clearPrivateQuote();out.textContent=d.checking;
     const hemaPersonal=e.trainingPayment?.kind==='OSVC_EVENT'&&e.category==='HEMA Training';
     if(hemaPersonal&&!$('osvcHemaSellerConsent')?.checked){
       out.textContent=(HEMA_PERSONAL[latestLang]||HEMA_PERSONAL.cs).missing;
-      return;
+      btn.disabled=false;btn.textContent=copy().check;return;
     }
     const body={action:'quote',osvcSellerConsent:hemaPersonal, eventId:e.event_id,firstName:$('firstName').value,
       lastName:$('lastName').value,email:$('email').value,phone:$('phone').value,
@@ -312,7 +327,8 @@
       const status=await res.json();
       output.textContent=status.confirmed?d.statusConfirmed:
         status.bankVerified?d.statusPaid:
-        status.paymentEvidenceStatus==='PROOF_RECEIVED'?d.statusProof:d.statusPending;
+        status.paymentEvidenceStatus==='PROOF_RECEIVED'?d.statusProof:
+        status.registrationStatus==='PAYMENT_DRAFT'?DRAFT_COPY[latestLang]:d.statusPending;
     }catch{output.textContent=d.statusInvalid;}
     finally{btn.disabled=false;btn.textContent=d.statusCheck;}
   }
@@ -341,5 +357,5 @@
   });
   window.ImperionTrainingPayment={render,catalogPrice,requestOptions,changedMessage,
     receiptMessage,resumeMessage,clearPrivateQuote,uploadManualProof,
-    manualUi:(language)=>MANUAL[language]||MANUAL.cs};
+    requiresPdf,manualUi:(language)=>MANUAL[language]||MANUAL.cs};
 })();
