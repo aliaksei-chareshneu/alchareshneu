@@ -467,19 +467,26 @@ function receiptContacts(el,eventData,body,payload){
 }
 function showReceipt(eventData,body,payload){
  const dict=RECEIPT_TEXT[lang]||RECEIPT_TEXT.cs,el=$('result');el.replaceChildren();
+ const draft=payload.status==='PAYMENT_DRAFT' && payload.paymentEvidenceStatus!=='PROOF_RECEIVED';
+ const draftText=({
+   cs:['Rozpracovaná platba – nejste přihlášeni','Přihláška vznikne až po přijetí platného PDF dokladu o převodu. Místo a bankovní platba se potvrzují zvlášť.','Zatím neodesíláme potvrzení přihlášky. Uložte si soukromý kód.'],
+   en:['Payment draft – not registered','Registration is completed only after a valid transfer PDF is received. Bank settlement and seat confirmation remain separate.','No registration confirmation is sent yet. Save your private code.'],
+   ru:['Черновик оплаты — вы ещё не зарегистрированы','Регистрация завершится только после приёма действительного PDF банковского перевода. Поступление денег и место подтверждаются отдельно.','Подтверждение регистрации пока не отправляется. Сохраните личный код.'],
+   uk:['Чернетка оплати — ви ще не зареєстровані','Реєстрація завершиться лише після отримання чинного PDF переказу. Зарахування коштів і місце підтверджуються окремо.','Підтвердження реєстрації ще не надсилається. Збережіть приватний код.']
+ })[lang]||[];
  const records=[[dict.event,eventData?eventTitle(eventData):body.eventId],[dict.email,body.email]];
  if(eventData){records.splice(1,0,[dict.date,eventDate(eventData)],[dict.place,eventVenue(eventData)||dict.pending],
    [dict.price,payload.quotedTotalCzk!==undefined?String(payload.quotedTotalCzk)+' Kč':(window.ImperionTrainingPayment?.catalogPrice(eventData,lang)||(eventData.price_verified===true?(eventData.price_czk===0?t('free'):String(eventData.price_czk)+' Kč'):t('payment')))]);}
  if(eventData?.event_id===BW_PAID_TOUR_ID){const p=records.find(row=>row[0]===dict.price);if(p)p[1]=bwPaidTourCopy().price;}
  if(payload.reference)records.unshift([dict.reference,payload.reference]);
- const h=document.createElement('h3');h.textContent=dict.title;el.appendChild(h);
+ const h=document.createElement('h3');h.textContent=draft?draftText[0]:dict.title;el.appendChild(h);
  const details=document.createElement('div');details.className='receipt-summary';
  for(const [label,value] of records){
    const row=document.createElement('p'),key=document.createElement('strong');key.textContent=label+': ';
    row.append(key,document.createTextNode(value));details.appendChild(row);
  }
  el.appendChild(details);
- const note=document.createElement('p');note.textContent=eventData?.event_id===BW_PAID_TOUR_ID?bwPaidTourCopy().receipt:dict.pending;el.appendChild(note);
+ const note=document.createElement('p');note.textContent=draft?draftText[1]:(eventData?.event_id===BW_PAID_TOUR_ID?bwPaidTourCopy().receipt:dict.pending);el.appendChild(note);
  if(payload.paymentEvidenceStatus==='PROOF_RECEIVED'){
    const evidence=document.createElement('p');evidence.className='event-state';
    evidence.textContent=window.ImperionTrainingPayment.receiptMessage(lang);el.appendChild(evidence);
@@ -512,9 +519,8 @@ function showReceipt(eventData,body,payload){
      button.disabled=true;status.textContent=({cs:'Nahrávám PDF…',en:'Uploading PDF…',
        ru:'Загружаю PDF…',uk:'Завантажую PDF…'})[lang];
      try{
-       await window.ImperionTrainingPayment.uploadManualProof(eventData,body,payload.resumeToken,file,payeeSelect.value);
-       status.textContent=window.ImperionTrainingPayment.receiptMessage(lang);
-       input.disabled=true;button.hidden=true;
+       const uploaded=await window.ImperionTrainingPayment.uploadManualProof(eventData,body,payload.resumeToken,file,payeeSelect.value);
+       showReceipt(eventData,body,{...payload,...uploaded,status:'RECEIVED',paymentEvidenceStatus:'PROOF_RECEIVED'});
      }catch{
        status.textContent=manual.failed;button.disabled=false;
      }
@@ -532,7 +538,7 @@ function showReceipt(eventData,body,payload){
    copyToken.addEventListener('click',()=>navigator.clipboard?.writeText(code.value));
    el.appendChild(copyToken);
  }
- const mail=document.createElement('p');mail.textContent=dict.delivery;el.appendChild(mail);
+ const mail=document.createElement('p');mail.textContent=draft?draftText[2]:dict.delivery;el.appendChild(mail);
  const safe=String(eventData?.rules_url||''),ruleUrl=/^https:\/\/aliaksei-chareshneu\.github\.io\/alchareshneu\//.test(safe)?safe:policyBase+'safety/';
  const link=document.createElement('a');link.href=ruleUrl;link.target='_blank';link.rel='noopener';link.textContent=dict.rules;el.appendChild(link);
  const actions=document.createElement('div');actions.className='receipt-actions';
@@ -543,12 +549,12 @@ function showReceipt(eventData,body,payload){
   ru:'Скопировать данные (без личного кода)',
   uk:'Скопіювати дані (без особистого коду)'
  })[lang]:dict.copy;
- const summary=[dict.title,...records.map(([k,v])=>k+': '+v),note.textContent,dict.rules+': '+ruleUrl].join('\n');
+ const summary=[h.textContent,...records.map(([k,v])=>k+': '+v),note.textContent,dict.rules+': '+ruleUrl].join('\n');
  copy.addEventListener('click',()=>{if(navigator.clipboard?.writeText)navigator.clipboard.writeText(summary)
   .then(()=>{copy.textContent=dict.copied;},()=>{copy.textContent=dict.copy;});});
  const again=document.createElement('button');again.type='button';again.textContent=dict.back;
  again.addEventListener('click',()=>{el.hidden=true;$('rsvpForm').hidden=false;renderEvents();$('eventSearch').focus();});
- actions.append(copy,again);el.append(actions);receiptContacts(el,eventData,body,payload);el.hidden=false;
+ actions.append(copy,again);el.append(actions);if(!draft)receiptContacts(el,eventData,body,payload);el.hidden=false;
 }
 $('rsvpForm').addEventListener('submit',async event=>{event.preventDefault();const form=$('rsvpForm');
   if(submitting)return;
@@ -583,8 +589,9 @@ $('rsvpForm').addEventListener('submit',async event=>{event.preventDefault();con
           const uploaded=await window.ImperionTrainingPayment.uploadManualProof(
             currentEvent,body,payload.resumeToken,documentToAttach,
             $('paymentProofRecipient')?.value||'OSVC');
-          if(uploaded.paymentEvidenceStatus==='PROOF_RECEIVED')
-            payload.paymentEvidenceStatus='PROOF_RECEIVED';
+          if(uploaded.paymentEvidenceStatus==='PROOF_RECEIVED'){
+            payload.paymentEvidenceStatus='PROOF_RECEIVED';payload.status='RECEIVED';payload.registrationCompleted=true;
+          }
         }catch{payload.paymentProofUploadFailed=true;}
       }else payload.paymentProofUploadFailed=true; // Duplicate RSVP: do not claim PDF saved.
     }
@@ -614,6 +621,6 @@ $('retry').addEventListener('click',loadEvents);
 setLang(lang);updateGuardian();loadEvents();
 </script>
 <script>if(Date.now()>Date.parse('2026-11-04T00:00:00+01:00')){const e=document.getElementById('bw-cancel-20261028');if(e)e.remove();}</script>
-<script src="../multi-cart.js?v=20261124ux2"></script>
+<script src="../multi-cart.js?v=20261128pdfgate1"></script>
 </body>
 </html>
