@@ -124,3 +124,25 @@ assert.equal(rows.Registrations[3][RH.indexOf('Email')],'');
 assert.equal(rows.Registrations[3][RH.indexOf('Source_Channel')],'WEBSITE_RSVP_PURGED');
 assert.equal(rows.Registrations[3][RH.indexOf('Event_ID')],'','Expired row must not retain event linkage');
 console.log('Universal portal: required fields, 4 locales, active-only events, private duplicate immutability, minors, separate consents, minimal retention and injection boundaries (synthetic fixtures).');
+
+ // Additional synthetic checks: legacy routes cannot register paid or unknown-price events.
+ const countBeforePaid=rows.Registrations.length;
+ for(const [id,price] of [['PAID-TOUR-QA',190],['UNKNOWN-PRICE-QA',''],['FUTURE-PAID-QA',1]]){
+  rows.Events.push(rowOf(EH,{Event_ID:id,Status:'Active',Community:'Brnowalkers',Category:'Hike',
+   Title:'Synthetic QA',Start_DateTime:evdate,Location_Name:'Test',Price_CZK:price,
+   Registration_Mode:'OPEN',Data_Controller:'Synthetic test controller',Rules_URL:'https://aliaksei-chareshneu.github.io/alchareshneu/register/safety/'}));
+  const result=context.regpSubmit({...good,eventId:id,email:'fixture@example.test'});
+  assert.equal(result.status,'CANONICAL_FORM_REQUIRED');assert.equal(result.recorded,false);
+  assert.ok(result.registrationUrl.includes('event='+id));
+ }
+ assert.equal(rows.Registrations.length,countBeforePaid,'Paid legacy portal must not write a row');
+ assert.equal(context.regpExplicitlyFree_(0),true);assert.equal(context.regpExplicitlyFree_('0'),true);
+ for(const val of ['',null,false,'unknown',190,NaN])assert.equal(context.regpExplicitlyFree_(val),false);
+ const helper=legacy.slice(legacy.indexOf('function legacyEventExplicitlyFree_('),legacy.indexOf('function lookupEventDate('));
+ vm.runInContext(helper,context);
+ const ss=context.SpreadsheetApp.openById('synthetic');
+ assert.equal(context.legacyEventExplicitlyFree_(ss,'TEST-HIKE-20991101'),true);
+ for(const id of ['PAID-TOUR-QA','UNKNOWN-PRICE-QA','FUTURE-PAID-QA','MISSING-EVENT'])
+  assert.equal(context.legacyEventExplicitlyFree_(ss,id),false);
+ console.log('Legacy portal and webhook: paid / unknown / missing price cannot bypass canonical PDF gate.');
+ 
