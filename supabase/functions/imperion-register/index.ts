@@ -159,6 +159,17 @@ function publicTrainingQuote(e:TrainingEvent){
     }),starterUpgradeAfterPaidAttendedFirstCzk:560,proofRequired:false,
     requiresPersonalConfirmation:true};
 }
+async function readSmallMultipart(req:Request,contentType:string){
+  if(!req.body)throw new Error('empty');
+  const reader=req.body.getReader();const chunks:Uint8Array[]=[];let length=0;
+  while(true){const item=await reader.read();if(item.done)break;
+    length+=item.value.byteLength;if(length>MAX_MULTIPART_BYTES){await reader.cancel();throw new Error('size');}
+    chunks.push(item.value);
+  }
+  const bytes=new Uint8Array(length);let offset=0;
+  for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength;}
+  return new Request('https://upload.invalid/',{method:'POST',headers:{'content-type':contentType},body:bytes}).formData();
+}
 // Every positive-price event uses the same registration-completion policy.
 function requiresPaymentPdf(e:any){
   return Number.isFinite(Number(e?.price_czk))&&Number(e.price_czk)>0;
@@ -170,17 +181,6 @@ function manualProofPolicy(e:any){
   return {kind:'MANUAL_EVENT',status:'AWAITING_ORGANIZER_GO',late48h:false,
     sessionPaymentOpen:false,tiers:[{tier:'STANDARD',baseCzk:Number(e.price_czk),surchargeCzk:0,totalCzk:Number(e.price_czk)}],
     proofRequired:true,requiresPersonalConfirmation:true};
-}
-async function readSmallMultipart(req:Request,contentType:string){
-  if(!req.body)throw new Error('empty');
-  const reader=req.body.getReader();const chunks:Uint8Array[]=[];let length=0;
-  while(true){const item=await reader.read();if(item.done)break;
-    length+=item.value.byteLength;if(length>MAX_MULTIPART_BYTES){await reader.cancel();throw new Error('size');}
-    chunks.push(item.value);
-  }
-  const bytes=new Uint8Array(length);let offset=0;
-  for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength;}
-  return new Request('https://upload.invalid/',{method:'POST',headers:{'content-type':contentType},body:bytes}).formData();
 }
 // Personal HEMA teaching uses the sole trader as the legal seller. The
 // nonprofit's attendance/membership and historic payments remain separate.
