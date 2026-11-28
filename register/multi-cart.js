@@ -204,7 +204,7 @@ function render(){
  if(typeof refreshOptIns==='function')refreshOptIns();
  const detail=byId('rsvpDetails');if(detail&&multi)detail.hidden=false;
  // The first step obtains a private payment draft; the final upload is mandatory.
-  if(all.some(isHEMA)&&byId('paymentProof')&&!byId('paymentProofField')?.hidden&&byId('paymentResumeToken')?.value.trim())byId('paymentProof').required=true;
+  // The quote step must remain possible before a PDF exists; the final API validates the file.
  const pay=byId('trainingPayment');if(pay&&multi&&all.some(isHEMA))pay.hidden=true;
  else if(pay&&all.length===1&&isHEMA(all[0])&&all[0].trainingPayment)pay.hidden=false;
  const submit=byId('submit');if(submit&&all.some(isHEMA)){submit.disabled=false;submit.textContent=U().submit;}
@@ -262,6 +262,40 @@ function showReceipt(payload,requested){cartReceipt=payload;
    ru:'Регистрация с PDF принята',uk:'Реєстрацію з PDF прийнято'}[lang()];
  const heading=elt('h3','',draft?draftTitle:U().status);result.append(heading,elt('p','cart-footer-note',c.save));
  if(draft)result.append(elt('p','event-state',U().after));
+ // For individually approved past transfers, allow one PDF per paid event without
+ // asking the participant to recreate a registration or expose another seller's account.
+ const pendingItems=new Set((payload.references||[]).filter(row=>row.registrationStatus==='PAYMENT_DRAFT').map(row=>row.eventId));
+ if(draft&&pendingItems.size){
+   const individual=elt('section','cart-bank');individual.append(elt('h3','',{
+     cs:'Již schválené jednotlivé převody',en:'Previously approved individual transfers',
+     ru:'Ранее согласованные отдельные переводы',uk:'Раніше погоджені окремі перекази'}[lang()]));
+   for(const secret of payload.secrets||[]){
+     if(!pendingItems.has(secret.eventId))continue;
+     const ev=requested.find(e=>e.event_id===secret.eventId);
+     if(!ev||!window.ImperionTrainingPayment?.requiresPdf(ev))continue;
+     const line=elt('div','field');line.append(elt('strong','',eventTitle(ev)));
+     const manual=window.ImperionTrainingPayment.manualUi(lang());
+     line.append(elt('p','catalog-summary',manual.help));
+     const input=elt('input');input.type='file';input.accept='.pdf,application/pdf';
+     input.setAttribute('aria-label',c.proof+' · '+eventTitle(ev));
+     const payee=ev.data_controller==='Družina Moravy, z. s.'?'DRUZINA':'OSVC';
+     const itemTier=cartReceipt?.requestedTiers?.[secret.eventId]||'STANDARD';
+     const send=btn(c.sendProof,async()=>{
+       if(!input.files?.[0]){line.append(elt('p','event-state',c.proof));return;}
+       send.disabled=true;
+       try{
+         const saved=await window.ImperionTrainingPayment.uploadManualProof(ev,
+           {...values(),eventId:secret.eventId,trainingTier:itemTier},secret.resumeToken,input.files[0],payee);
+         if(saved.paymentEvidenceStatus!=='PROOF_RECEIVED')throw Error('manual_upload_failed');
+         pendingItems.delete(secret.eventId);input.disabled=true;send.hidden=true;
+         line.append(elt('p','event-state',c.proofSaved));
+         if(pendingItems.size===0)heading.textContent=completedTitle;
+       }catch(e){send.disabled=false;showError(line,e);}
+     });
+     line.append(input,send);individual.append(line);
+   }
+   result.append(individual);
+ }
  const codes=elt('details','cart-codes');codes.append(elt('summary','',Q().details));result.append(codes);
  const records=[[c.id,payload.cartId],[c.token,payload.cartToken]];
  for(const s of payload.secrets||[])records.push([c.individual+' · '+(eventTitle(eventById(s.eventId))||s.eventId),s.resumeToken]);
@@ -309,7 +343,13 @@ form.addEventListener('submit',async event=>{
  // must UPDATE the original RSVP rather than creating a duplicate cart.
  const legacyProof=byId('paymentProof')?.files?.length>0;
  const legacyCode=!!byId('paymentResumeToken')?.value.trim();
- if(byId('checkoutPaymentDetails')?.open&&(legacyProof||legacyCode))return;
+ if(byId('checkoutPaymentDetails')?.open&&(legacyProof||legacyCode)&&all.length===1)return;
+ if(byId('checkoutPaymentDetails')?.open&&(legacyProof||legacyCode)&&all.length>1){
+   event.preventDefault();event.stopImmediatePropagation();
+   const result=byId('result');result.hidden=false;result.className='state error';
+   result.textContent=({cs:'Pro jednotlivý PDF doklad vyberte právě jednu akci.',en:'Select exactly one event to attach an individual PDF.',ru:'Для отдельного PDF выберите ровно одно мероприятие.',uk:'Для окремого PDF оберіть рівно одну подію.'})[lang()];
+   return;
+ }
  event.preventDefault();event.stopImmediatePropagation();
  if(!form.checkValidity()){form.reportValidity();return;}
  const submit=byId('submit');submit.disabled=true;
@@ -317,7 +357,7 @@ form.addEventListener('submit',async event=>{
  const selectedTiers=Object.fromEntries(all.map(e=>[e.event_id,
    estimate.packageEvents.has(e.event_id)?'STARTER4':isHEMA(e)?cartTier:'STANDARD']));
  const body={...values(),action:'cart_submit',eventIds:all.map(e=>e.event_id),tiers:selectedTiers,osvcSellerConsent:approved.checked};
- try{const result=await post(body);form.hidden=true;showReceipt(result,all);}
+ try{const result=await post(body);result.requestedTiers=selectedTiers;form.hidden=true;showReceipt(result,all);}
  catch(e){const result=byId('result');result.hidden=false;result.className='state error';result.textContent=C().error+' ('+String(e.message||'')+')';result.focus({preventScroll:true});}
  finally{submit.disabled=false;}
 },true);
