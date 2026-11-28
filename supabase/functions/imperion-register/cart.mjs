@@ -66,10 +66,13 @@ export async function handleCart(body, proof, req, d) {
       const code=String(result.error.message||'').match(/(already_registered|event_not_available|package_requires_authorization|invalid_cart_size)/)?.[1]||'cart_unavailable';
       return answer({error:code},code==='already_registered'||code==='event_not_available'?409:503);
     }
-    return answer({ok:true,status:'RECEIVED_UNCONFIRMED',confirmed:false,
+    const pending=result.data.references.some(row=>row.registrationStatus==='PAYMENT_DRAFT');
+    return answer({ok:true,status:pending?'PAYMENT_DRAFT':'RECEIVED_UNCONFIRMED',
+      registrationCompleted:!pending,proofRequired:pending,confirmed:false,
       cartId:result.data.cartId,cartToken,controller:result.data.controller,
       references:result.data.references,secrets,bankVerified:false,
-      message:'Multiple requests received. No places or payments are confirmed.'});
+      message:pending?'Payment draft only. Upload a valid bank-transfer PDF to complete registration.':
+        'Multiple requests received. No places or payments are confirmed.'});
   }
   let cartId, key, first, last, email;
   try {
@@ -211,7 +214,7 @@ export async function handleCart(body, proof, req, d) {
       await api.storage.from(OSVC_PROOF_BUCKET).remove([path]);
       return answer({error:'proof_record_unavailable'},503);
     }
-    return answer({ok:true,status:'PROOF_RECEIVED',confirmed:false,
+    return answer({ok:true,status:'PROOF_RECEIVED',registrationCompleted:true,confirmed:false,
       paymentEvidenceStatus:'PROOF_RECEIVED',bankVerified:false,bookingConfirmed:false});
   }
   return answer({error:'invalid_action'},400);
