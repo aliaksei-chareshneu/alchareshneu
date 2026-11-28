@@ -39,14 +39,14 @@ function deps({rowStatus='PAYMENT_DRAFT',duplicate=false,storageError=false,reco
  inspectPaymentPdf,OSVC_PROOF_BUCKET:'private',EVENT_COLS:'*'}};
 }
 const proofBody={...base,action:'cart_proof',cartId:ID,cartToken:CODE,quotedTotalCzk:240};
-test('paid HEMA without PDF is explicitly a draft, not a registration or booking',async()=>{
+test('paid event without PDF is explicitly a draft, not a registration or booking',async()=>{
  const {d,writes}=deps();const x=await handleCart(base,null,req,d);
  assert.equal(x.status,200);assert.equal(x.body.status,'PAYMENT_DRAFT');
  assert.equal(x.body.registrationCompleted,false);assert.equal(x.body.proofRequired,true);
  assert.equal(x.body.confirmed,false);assert.equal(x.body.bankVerified,false);
  assert.deepEqual(writes,['imperion_rsvp_cart_create']);
 });
-test('free and other ordinary registrations remain unchanged',async()=>{
+test('free event registrations remain unchanged',async()=>{
  const {d}=deps({rowStatus:'RECEIVED_UNCONFIRMED'});const x=await handleCart(base,null,req,d);
  assert.equal(x.body.status,'RECEIVED_UNCONFIRMED');assert.equal(x.body.registrationCompleted,true);
 });
@@ -82,14 +82,33 @@ test('failed database update removes the orphan storage object',async()=>{
 test('server and both CRM protocols keep drafts outside final registration',()=>{
  const edge=readFileSync('supabase/functions/imperion-register/index.ts','utf8');
  const bridge=readFileSync('supabase/functions/imperion-intake-bridge/index.ts','utf8');
- assert.ok(edge.includes("status:paidHemaDraft?'PAYMENT_DRAFT':'RECEIVED_UNCONFIRMED'"));
+ assert.ok(edge.includes("status:paidEventDraft?'PAYMENT_DRAFT':'RECEIVED_UNCONFIRMED'"));
  assert.ok(edge.includes("status:'PAYMENT_DRAFT',registrationCompleted:false"));
  assert.ok(edge.includes('validatePaymentPdfStructure(bytes)'));
- assert.ok(edge.includes("if(!writeError&&v.future&&!paidHemaDraft)"));
+ assert.ok(edge.includes("if(!writeError&&v.future&&!paidEventDraft)"));
  assert.equal((bridge.match(/\.neq\("status","PAYMENT_DRAFT"\)/g)||[]).length,2);
  for(const p of ['register/index.html','register/en/index.html','register/ru/index.html','register/uk/index.html']){
   const src=readFileSync(p,'utf8');
   assert.ok(src.includes("payload.status==='PAYMENT_DRAFT'"));
   assert.ok(src.includes('if(!draft)receiptContacts'));
  }
+});
+
+test('universal policy checks trusted price and manual-only events, not HEMA naming',()=>{
+ const edge=readFileSync('supabase/functions/imperion-register/index.ts','utf8');
+ const sql=readFileSync('ops/paid-hema-pdf-gate.sql','utf8');
+ const ui=readFileSync('register/training-payment.js','utf8');
+ assert.ok(edge.includes('const paidEvent=requiresPaymentPdf(event)'));
+ assert.ok(edge.includes("const paidEventDraft=!resumeToken && v.rsvp==='YES' && paidEvent"));
+ assert.ok(edge.includes('publicTrainingQuote(e)||publicOsVcQuote(e)||manualProofPolicy(e)'));
+ assert.ok(edge.includes('paymentProofRequired:requiresPaymentPdf(e)'));
+ assert.ok(edge.includes('proofRecipient!==expectedRecipient'));
+ assert.ok(sql.includes('SELECT (e.price_czk > 0)'));
+ assert.ok(!sql.includes("e.category = 'HEMA Training'"));
+ assert.ok(ui.includes('const manual=requiresPdf(event)&&isGoing'));
+ assert.ok(ui.includes('if(!requiresPdf(event))throw Error'));
+ const portal=readFileSync('RegistrationPortal.gs','utf8');
+ const legacy=readFileSync('Code.gs','utf8');
+ assert.ok(portal.includes("status:'CANONICAL_FORM_REQUIRED'"));
+ assert.ok(legacy.indexOf('if (!legacyEventExplicitlyFree_(ss, eventId))')<legacy.indexOf('sheet.appendRow(newRow)'));
 });
