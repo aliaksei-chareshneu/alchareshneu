@@ -1,8 +1,8 @@
 -- Release only after the intake bridge excludes PAYMENT_DRAFT and QA passes.
 -- No data backfill: previously exported RSVP rows require individual reconciliation.
--- Applies to positive intent for paid HEMA; free events and other event types are unchanged.
+-- Applies to positive intent for every paid event; free events and MAYBE/NO are unchanged.
 BEGIN;
-CREATE OR REPLACE FUNCTION public.imperion_classify_paid_hema_submission()
+CREATE OR REPLACE FUNCTION public.imperion_classify_paid_event_submission()
 RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp AS $gate$
 DECLARE
   requires_pdf boolean;
@@ -10,7 +10,7 @@ DECLARE
   proof_hash text;
   proof_bucket text;
 BEGIN
-  SELECT (e.category = 'HEMA Training' AND e.community = 'Družina Moravy' AND e.price_czk > 0)
+  SELECT (e.price_czk > 0)
     INTO requires_pdf FROM public.imperion_rsvp_events e WHERE e.event_id = NEW.event_id;
   IF NEW.rsvp_status <> 'YES' OR NOT coalesce(requires_pdf,false) THEN
     RETURN NEW;
@@ -20,7 +20,13 @@ BEGIN
   -- deletes the storage object. New drafts, new registrations and first proof are gated.
   IF TG_OP = 'UPDATE' THEN
     IF OLD.status <> 'PAYMENT_DRAFT' AND OLD.payment_evidence_status IN ('PROOF_RECEIVED','BANK_VERIFIED')
-       AND OLD.payment_evidence_received_at IS NOT NULL THEN
+       AND OLD.payment_evidence_received_at IS NOT NULL
+       AND NEW.payment_evidence_status IN ('PROOF_RECEIVED','BANK_VERIFIED')
+       AND NEW.event_id=OLD.event_id AND NEW.data_controller=OLD.data_controller
+       AND NEW.cart_id IS NOT DISTINCT FROM OLD.cart_id
+       AND NEW.payment_pdf_sha256 IS NOT DISTINCT FROM OLD.payment_pdf_sha256
+       AND (NEW.payment_pdf_path IS NOT DISTINCT FROM OLD.payment_pdf_path OR NEW.payment_pdf_path IS NULL)
+       AND NEW.payment_evidence_received_at IS NOT DISTINCT FROM OLD.payment_evidence_received_at THEN
       RETURN NEW;
     END IF;
   END IF;
@@ -55,20 +61,20 @@ BEGIN
      OR proof_hash !~ '^[a-f0-9]{64}$'
      OR NOT EXISTS (SELECT 1 FROM storage.objects o
                       WHERE o.bucket_id=proof_bucket AND o.name=proof_path) THEN
-    RAISE EXCEPTION 'paid_hema_pdf_required' USING ERRCODE='23514';
+    RAISE EXCEPTION 'paid_event_pdf_required' USING ERRCODE='23514';
   END IF;
   IF NEW.status='PAYMENT_DRAFT' THEN NEW.status := 'RECEIVED_UNCONFIRMED'; END IF;
   RETURN NEW;
 END;
 $gate$;
-REVOKE ALL ON FUNCTION public.imperion_classify_paid_hema_submission() FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.imperion_classify_paid_hema_submission() TO service_role;
-DROP TRIGGER IF EXISTS imperion_paid_hema_pdf_gate ON public.imperion_rsvp_submissions;
-CREATE TRIGGER imperion_paid_hema_pdf_gate
+REVOKE ALL ON FUNCTION public.imperion_classify_paid_event_submission() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.imperion_classify_paid_event_submission() TO service_role;
+DROP TRIGGER IF EXISTS imperion_paid_event_pdf_gate ON public.imperion_rsvp_submissions;
+CREATE TRIGGER imperion_paid_event_pdf_gate
 BEFORE INSERT OR UPDATE OF event_id,rsvp_status,status,payment_evidence_status,payment_pdf_path,
-  payment_pdf_sha256,payment_evidence_received_at,cart_id
+  payment_pdf_sha256,payment_evidence_received_at,cart_id,data_controller
 ON public.imperion_rsvp_submissions FOR EACH ROW
-EXECUTE FUNCTION public.imperion_classify_paid_hema_submission();
+EXECUTE FUNCTION public.imperion_classify_paid_event_submission();
 -- Return the authoritative row classification from the existing atomic cart RPC.
 CREATE OR REPLACE FUNCTION public.imperion_rsvp_cart_create(p_cart jsonb, p_items jsonb)
  RETURNS jsonb
