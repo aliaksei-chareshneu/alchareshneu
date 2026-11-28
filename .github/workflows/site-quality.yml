@@ -290,3 +290,28 @@ jobs:
       - uses: actions/checkout@v4
       - name: Test lot-level deadline parsing and safe null-only backfill
         run: node --test tests/imperion-deal-hunter.test.mjs
+
+  paid-hema-pdf-gate:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: hema_pdf_gate_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: local-fixture-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d hema_pdf_gate_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test actual cart handler and PDF validation with synthetic fixtures
+        run: node --test tests/paid-hema-pdf-gate.test.mjs tests/imperion-cart.test.mjs tests/druzina-pdf-proof-review.test.mjs
+      - name: Test database trigger and cart RPC in isolated PostgreSQL
+        env:
+          PGPASSWORD: local-fixture-only
+        run: psql -h 127.0.0.1 -U postgres -d hema_pdf_gate_test -v ON_ERROR_STOP=1 -f tests/paid-hema-pdf-gate.sql
