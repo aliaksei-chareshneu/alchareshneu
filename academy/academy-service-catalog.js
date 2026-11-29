@@ -34,7 +34,7 @@ function info(key,variant,lang){
  const category=s.category;
  let amount=null,exact=false,prefix='',mode='QUOTE',unit=d.minute;
  if(category==='school'||category==='languages'||category==='technical'&&index!==1){
-   amount=1000;exact=true;mode='STANDARD_LESSON';
+   amount=500;exact=false;mode='STANDARD_LESSON';
  }
  if(category==='movement'){
    if(key==='fitness'||key==='calisthenics'){amount=index===1?600:400;exact=index!==2;mode=index===1?'IN_PERSON_TRAINING':'ONLINE_FITNESS';}
@@ -48,8 +48,9 @@ function info(key,variant,lang){
  if(category==='technical'&&index===1||category==='support'&&key!=='medical'||category==='movement'&&index===2){
    amount=null;exact=false;mode='QUOTE';
  }
- const shownAmount=amount===1000?'1 000':String(amount);
- const label=amount===null?d.quote:(prefix+shownAmount+' Kč / '+unit);
+ const shownAmount=String(amount);
+ const standardFormat={cs:'500 Kč online / 600 Kč prezenčně',en:'500 Kč online / 600 Kč in person',ru:'500 Kč онлайн / 600 Kč очно',uk:'500 Kč онлайн / 600 Kč очно'};
+ const label=mode==='STANDARD_LESSON'?(standardFormat[lang]||standardFormat.cs)+' / '+unit:amount===null?d.quote:(prefix+shownAmount+' Kč / '+unit);
  return {key:s.id,category,format:variant,name:s.names[lang]||s.names.cs,
    title:d.formats[category]?.[index]||s.names[lang],label,amount,exact,mode,notice:d.provisional};
 }
