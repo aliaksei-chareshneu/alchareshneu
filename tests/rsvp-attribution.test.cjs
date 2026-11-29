@@ -11,7 +11,7 @@ const privacy=fs.readFileSync('register/privacy/index.html','utf8');
 test('all four forms display an optional source choice and forward only short campaign codes',()=>{
  for(const file of pages){
   const html=fs.readFileSync(file,'utf8');
-  for(const phrase of ['id="discoverySource"','value="IS_MUNI"','value="SPOLEK_MUNI"',
+  for(const phrase of ['id="discoverySource"','value="IS_MUNI"','value="SPOLEK_MUNI"','value="CESKA_TELEVIZE"',
     "body.discoverySource=$('discoverySource').value","body.utmSource=query.get('utm_source')||query.get('src')||''",
     "body.utmCampaign=query.get('utm_campaign')||''","body.utmMedium=query.get('utm_medium')||''"])
    assert.ok(html.includes(phrase),file+': missing '+phrase);
@@ -39,6 +39,7 @@ test('server inserts only safe attribution and never changes duplicate consent s
   .replace('s as typeof DISCOVERY_CHOICES[number]','s');
  const fn=new Function('text',snippet+';return {discoveryCode,campaignCode};')((v,max)=>String(v??'').trim().slice(0,max));
  assert.equal(fn.discoveryCode('IS_MUNI'),'IS_MUNI');
+ assert.equal(fn.discoveryCode('CESKA_TELEVIZE'),'CESKA_TELEVIZE');
  assert.equal(fn.discoveryCode('not_a_channel'),null);
  assert.equal(fn.campaignCode('GOTOBRNO',48),'GOTOBRNO');
  assert.equal(fn.campaignCode('MUNI_HEMA_NOV14',64),'MUNI_HEMA_NOV14');
@@ -78,4 +79,28 @@ test('new Orel source entries are idempotent, never mark a seat approved, never 
  assert.match(rows[0][13],/no seat approval/i);
  api.impAppendOrelSource_(ss,{...item,event_id:'UNRELATED'});
  assert.equal(rows.length,1);
+});
+
+test('CT campaign routes only to the association, not OSVC or other communities',async()=>{
+ const {requiresDruzinaScope,isDruzinaEvent}=await import('../supabase/functions/imperion-register/druzina-scope.mjs');
+ assert.equal(requiresDruzinaScope({utmCampaign:'ct_dobre_rano_20261201'}),true);
+ assert.equal(requiresDruzinaScope({registrationScope:'druzina'}),true);
+ assert.equal(requiresDruzinaScope({discoverySource:'CESKA_TELEVIZE'}),false);
+ assert.equal(requiresDruzinaScope({utmCampaign:'unrelated'}),false);
+ assert.equal(isDruzinaEvent({community:'Družina Moravy',data_controller:'Družina Moravy, z. s.'}),true);
+ assert.equal(isDruzinaEvent({community:'Družina Moravy',data_controller:'Aliaksei Chareshneu (OSVČ)'}),false);
+ assert.equal(isDruzinaEvent({community:'BrnoWalkers',data_controller:'Družina Moravy, z. s.'}),false);
+ for(const file of pages){
+  const html=fs.readFileSync(file,'utf8');
+  assert.ok(html.includes('if(druzinaScope)events=events.filter'));
+  assert.ok(html.includes("if(druzinaScope)body.registrationScope='druzina'"));
+  assert.ok(html.indexOf('id="discoverySource"')>html.indexOf('</fieldset></details><div class="field"><label for="discoverySource"'));
+ }
+ const start=fs.readFileSync('druzina/start/index.html','utf8');
+ assert.ok(!/PUB-HEMA-202611|introCtaThu|introCtaSat/.test(start));
+ assert.ok(start.includes("registration.searchParams.set('scope','druzina')"));
+ assert.ok(start.includes('utm_medium:24'));
+ assert.ok(backend.includes('requiresDruzinaScope(body)&&!isDruzinaEvent(event)'));
+ const cart=fs.readFileSync('supabase/functions/imperion-register/cart.mjs','utf8');
+ assert.ok(cart.indexOf('catalog.data.every(isDruzinaEvent)')<cart.indexOf("api.rpc('imperion_rsvp_cart_create'"));
 });

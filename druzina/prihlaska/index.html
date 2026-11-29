@@ -30,6 +30,11 @@
   if(!Object.prototype.hasOwnProperty.call(section,lang))lang='cs';
   var target=new URL('../../register/'+section[lang],window.location.href);
   target.searchParams.set('lang',lang);
+  for(const [key,max] of Object.entries({utm_source:48,utm_medium:24,utm_campaign:64,src:32})){
+    const value=params.get(key);
+    if(value&&value.length<=max&&/^[A-Za-z0-9][A-Za-z0-9_.-]*$/.test(value))target.searchParams.set(key,value);
+  }
+  if(params.get('scope')==='druzina'||params.get('utm_campaign')==='ct_dobre_rano_20261201')target.searchParams.set('scope','druzina');
   var eventId=params.get('event');
   if(eventId&&/^PUB-[A-Z0-9-]{4,90}$/.test(eventId))target.searchParams.set('event',eventId);
   window.location.replace(target.href);
