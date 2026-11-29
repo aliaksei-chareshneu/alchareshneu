@@ -17,9 +17,9 @@ test('Academy uses approved standard rate while specialist work remains quoted s
   const academy = read('academy/index.html');
   const courses = read('academy/courses/index.html');
   const programmes = read('academy/programmes/index.html');
-  for (const html of [academy,courses,programmes]) { assert.match(html, /1 000 Kč/); assert.doesNotMatch(html, /690 Kč/); }
+  for (const html of [academy,courses,programmes]) { assert.match(html, /500 Kč/); assert.doesNotMatch(html, /690 Kč/); }
   assert.doesNotMatch(academy, /(?:specialist lessons|specializovaná|специализированный|спеціалізоване)[^<]{0,55}1[ ,]?000 Kč/i);
-  assert.match(courses, /1[ ,]?000 Kč/);
+  assert.match(courses, /500 Kč/);
   assert.doesNotMatch(programmes, /(?:specialist individual coaching:|specializovaná individuální lekce:|специализированное:|спеціалізоване:)\s*1[ ,]?000 Kč/i);
   assert.match(academy, /Compare a like-for-like offer/);
   assert.match(courses, /no automatic discount promise/);
@@ -30,7 +30,7 @@ test('Academy uses approved standard rate while specialist work remains quoted s
 test('A2 learning page and translated dynamic results use written specialist quote', () => {
   for (const path of ['academy/a2/index.html','academy/a2/quiz.js']) {
     const src = read(path);
-    assert.match(src, /1 000 Kč/);
+    assert.match(src, /500 Kč/);
     assert.doesNotMatch(src, /690 Kč/);
     assert.match(src, /písemn|written|письменн|письмов/i);
   }
@@ -39,7 +39,7 @@ test('A2 learning page and translated dynamic results use written specialist quo
 test('first-tutoring CTA has no retired 300-CZK price or prefilled 300-CZK claim', () => {
   const start = read('start/index.html');
   assert.doesNotMatch(start, /300 Kč|300%20(?:CZK|K%C4%8D)/i);
-  assert.match(start, /1 000 Kč \/ 60/);
+  assert.match(start, /500 Kč \/ 60/);
   assert.match(start, /сопоставим|srovnatel|Compare tutors fairly/);
 });
 
@@ -80,7 +80,7 @@ test('search-facing Academy prices and CTA are consistent with current owner-app
   const sources = ['academy/index.html', 'academy/programmes/index.html', 'academy/courses/index.html', 'academy/a2/index.html', 'academy/a2/quiz.js', 'start/index.html'];
   for (const path of sources) {
     const src = read(path);
-    assert.match(src, /1 000 Kč/, path);
+    assert.match(src, /500 Kč/, path);
     assert.doesNotMatch(src, /690 Kč/, path);
   }
   for (const path of ['academy/index.html', 'academy/programmes/index.html', 'start/index.html', 'corporate/index.html']) {
@@ -89,9 +89,11 @@ test('search-facing Academy prices and CTA are consistent with current owner-app
     assert.doesNotMatch(src, /200 Kč/, path);
   }
   const catalog = read('academy/academy-service-catalog.js');
-  assert.match(catalog, /amount=1000;exact=true;mode='STANDARD_LESSON'/);
+  assert.match(catalog, /amount=500;exact=false;mode='STANDARD_LESSON'/);
+  assert.match(catalog, /500 Kč online \/ 600 Kč in person/);
+  assert.match(read('academy/index.html'), /500 Kč online \/ 600 Kč in person/);
   assert.doesNotMatch(catalog, /amount=690/);
-  assert.match(read('academy/academy-choice-v4.js'), /1 000 Kč \/ 60 min/);
+  assert.match(read('academy/academy-choice-v4.js'), /500 \/ 600 Kč \/ 60 min/);
   assert.match(read('academy/academy-choice-v4.js'), /250 Kč \/ 15 min/);
   assert.match(read('index.html'), /consultCta:'15-minute service-choice call · 250 Kč/);
 });
