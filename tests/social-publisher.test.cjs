@@ -214,3 +214,65 @@ function telegramDispatcher(x,rows=[x.j]){
 test('duplicate Job_ID cannot claim or send either row',()=>{let x=telegramFixture();let duplicate={...x.j};telegramDispatcher(x,[x.j,duplicate]);x.s.spRunDue();assert.equal(x.st.sends,0);assert.match(x.j.Error,/DUPLICATE/);assert.match(duplicate.Error,/DUPLICATE/)});
 test('ambiguous send cannot be retried by resetting APPROVED alone',()=>{let x=telegramFixture();telegramDispatcher(x);x.st.failSend=true;x.s.spRunDue();assert.equal(x.st.sends,1);assert.equal(x.j.Status,'REVIEW_REQUIRED');assert.ok(x.j.Attempted_At);x.j.Status='APPROVED';x.st.failSend=false;x.s.spRunDue();assert.equal(x.st.sends,1);assert.match(x.j.Error,/PRIOR_ATTEMPT/)});
 test('existing receipt cannot be silently reissued',()=>{let x=telegramFixture();telegramDispatcher(x);x.j.Post_ID='123';x.s.spRunDue();assert.equal(x.st.sends,0);assert.match(x.j.Error,/PRIOR_ATTEMPT/)});
+
+/* Facebook Page text only: all provider effects are synthetic mocks. */
+function facebookFixture(){
+ const x=telegramFixture(), {s,e,j,go,props,st}=x;
+ const id='123456789012345';
+ j.Channel='facebook_page';j.Caption='Exact approved text';
+ go.channel=j.Channel;go.account_id=id;go.facebook_same_destination_posts_72h=0;
+ go.facebook_rules_verified=true;go.facebook_effect='PAGE_FEED_TEXT_ONLY';
+ go.facebook_first_comment_required=false;
+ props.SOCIAL_ACCOUNT_ID_Dru_ina_Moravy_z_s__facebook_page=id;
+ st.pageId=id;st.providerId=id;st.pageKey='DRUZINA';st.token='SYNTHETIC_PAGE_TOKEN';
+ st.reads=0;st.sends=0;st.receipts=0;
+ s.FACEBOOK_ENABLED=true;
+ s.getFacebookRoute=()=>({pageId:st.pageId,key:st.pageKey,token:st.token});
+ s.postToFacebookPage=()=>{throw Error('LEGACY_ROUTE_MUST_NOT_BE_USED')};
+ s.spMeta_=(path,body,token)=>{
+  assert.equal(token,st.token);
+  if(path==='me?fields=id'){
+   st.reads++;assert.equal(body,null);
+   if(st.code!==200)throw Error('SYNTHETIC_SECRET');
+   if(st.onRead)st.onRead();
+   return{id:st.providerId};
+  }
+  st.sends++;assert.equal(path,id+'/feed');st.sent={path,body:{...body}};
+  if(st.failSend)throw Error('SYNTHETIC_SECRET');
+  return{id:st.badReceipt?'999999999_42':id+'_42'};
+ };
+ go.payload_sha256=s.spFacebookReleasePayload_(e,j,id).sha256;
+ return {...x,id};
+}
+test('Facebook Page sends exactly approved text to the verified numeric page, not legacy routing',()=>{
+ const x=facebookFixture();
+ assert.equal(x.s.spSend_(x.e,x.j).id,x.id+'_42');
+ assert.equal(x.st.reads,1);assert.equal(x.st.sends,1);assert.equal(x.st.receipts,1);
+ assert.deepEqual(x.st.sent,{path:x.id+'/feed',body:{message:'Exact approved text'}});
+});
+for(const [name,mutate,re] of [
+ ['caption changed',x=>x.j.Caption='different',/PAYLOAD_GO_MISMATCH/],
+ ['source price changed',x=>x.e.Price_CZK=100,/PAYLOAD_GO_MISMATCH/],
+ ['source ID changed',x=>x.e.Event_ID='OTHER',/SOURCE_MISMATCH/],
+ ['route page changed',x=>x.st.pageId='999999999',/PAGE_ID_MISMATCH/],
+ ['route legal brand changed',x=>x.st.pageKey='BRNOWALKERS',/PAGE_ID_MISMATCH/],
+ ['missing exact hash',x=>delete x.go.payload_sha256,/PAYLOAD_GO_MISMATCH/],
+ ['missing effect',x=>delete x.go.facebook_effect,/UNSUPPORTED_OR_UNAPPROVED_EFFECT/],
+ ['first comment required',x=>x.go.facebook_first_comment_required=true,/UNSUPPORTED_OR_UNAPPROVED_EFFECT/],
+ ['body CTA exception not approved',x=>{x.j.Caption='https://example.test/';x.go.payload_sha256=x.s.spFacebookReleasePayload_(x.e,x.j,x.id).sha256},/BODY_LINK_NOT_APPROVED/],
+ ['media is not a text-only effect',x=>{x.j.Media_URL='https://example.test/image.jpg';x.j.Rights_OK='YES';x.go.media_rights_verified=true;x.go.media_binding=x.j.Media_URL},/TEXT_ONLY_EFFECT_REQUIRED/],
+ ['72-hour duplicate rule',x=>x.go.facebook_same_destination_posts_72h=1,/FACEBOOK_72H/],
+ ['wrong provider page identity',x=>x.st.providerId='999999999',/PAGE_IDENTITY_MISMATCH/],
+ ['missing Page token',x=>x.st.token='',/ROUTE_OR_CREDENTIALS_UNVERIFIED/],
+ ['readback unavailable',x=>x.st.code=403,/PAGE_READBACK_UNAVAILABLE/],
+ ['approval revoked during readback',x=>x.st.onRead=()=>x.go.state='REVOKED',/NO_EXACT_SCOPED_OWNER_GO/],
+ ['caption changed during readback',x=>x.st.onRead=()=>x.j.Caption='changed',/PAYLOAD_GO_MISMATCH/]
+])test('Facebook '+name,()=>{const x=facebookFixture();mutate(x);assert.throws(()=>x.s.spSend_(x.e,x.j),re);assert.equal(x.st.sends,0);assert.equal(x.st.receipts,0)});
+test('Facebook explicit body-link exception is still bound to the exact approved message',()=>{
+ const x=facebookFixture();x.j.Caption='https://example.test/';
+ x.go.facebook_link_in_body_allowed=true;
+ x.go.payload_sha256=x.s.spFacebookReleasePayload_(x.e,x.j,x.id).sha256;
+ assert.equal(x.s.spSend_(x.e,x.j).id,x.id+'_42');assert.equal(x.st.sends,1);
+});
+test('Facebook uncertain provider send never becomes a receipt',()=>{const x=facebookFixture();x.st.failSend=true;assert.throws(()=>x.s.spSend_(x.e,x.j),/FACEBOOK_SEND_UNCERTAIN_RECONCILE/);assert.equal(x.st.sends,1);assert.equal(x.st.receipts,0)});
+test('Facebook mismatched receipt page never becomes a confirmed receipt',()=>{const x=facebookFixture();x.st.badReceipt=true;assert.throws(()=>x.s.spSend_(x.e,x.j),/FACEBOOK_RECEIPT_UNVERIFIED_RECONCILE/);assert.equal(x.st.sends,1);assert.equal(x.st.receipts,0)});

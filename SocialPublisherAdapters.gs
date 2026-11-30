@@ -61,8 +61,7 @@ function spSend_(event,job) {
     url:'https://www.facebook.com/'+encodeURIComponent(String(event.Facebook_Post_ID))
    };
    if(!FACEBOOK_ENABLED)throw Error('FACEBOOK_ENABLED is false');
-   var page=postToFacebookPage(String(job.Caption),event.Community);
-   if(!page || !page.id)throw Error('Page API returned no post ID; check actual Page before retry');
+   var page=spFacebookPageEffect_(event,job,release);
    spSetEventReceipt_(event,'Facebook_Post_ID',page.id);
    return {id:String(page.id),url:'https://www.facebook.com/'+encodeURIComponent(String(page.id))};
   case 'instagram':return spInstagram_(event,job);
@@ -70,8 +69,34 @@ function spSend_(event,job) {
   default:throw Error('Automatic publishing not supported for '+job.Channel);
  }
 }
+/* Verify the actual Page token, then use the same verified token and exact page ID.
+ * No token, provider response, or raw provider error is written into the queue. */
+function spFacebookPageEffect_(event,job,release){
+ if(!release||!release.account_id||!release.sha256)
+   throw Error('FACEBOOK_RELEASE_BINDING_MISSING');
+ var route=getFacebookRoute(event.Community);
+ if(!route||String(route.pageId||'')!==release.account_id||!route.token)
+   throw Error('FACEBOOK_ROUTE_OR_CREDENTIALS_UNVERIFIED');
+ var token=route.token,identity;
+ try{identity=spMeta_('me?fields=id',null,token);}
+ catch(_){throw Error('FACEBOOK_PAGE_READBACK_UNAVAILABLE');}
+ if(!identity||String(identity.id||'')!==release.account_id)
+   throw Error('FACEBOOK_PAGE_IDENTITY_MISMATCH');
+ var checked=spReleaseGate_(event,job);
+ if(!checked||checked.sha256!==release.sha256||checked.account_id!==release.account_id||
+    checked.text!==release.text||!FACEBOOK_ENABLED)
+   throw Error('FACEBOOK_RELEASE_CHANGED_BEFORE_SEND');
+ var page;
+ try{page=spMeta_(encodeURIComponent(checked.account_id)+'/feed',{message:checked.text},token);}
+ catch(_){throw Error('FACEBOOK_SEND_UNCERTAIN_RECONCILE');}
+ var id=String(page&&page.id||'');
+ if(!/^[0-9]+_[0-9]+$/.test(id)||id.split('_')[0]!==checked.account_id)
+   throw Error('FACEBOOK_RECEIPT_UNVERIFIED_RECONCILE');
+ return {id:id};
+}
+
 function spMeta_(path,body,token) {
- var opt={method:body?'post':'get',muteHttpExceptions:true,
+ var opt={method:body?'post':'get',muteHttpExceptions:true,followRedirects:false,
   headers:{Authorization:'Bearer '+token}};
  if(body)opt.payload=body;
  var response=UrlFetchApp.fetch(
