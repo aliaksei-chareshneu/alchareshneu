@@ -74,7 +74,10 @@ test('the resume code enforces server-side tier approval and no duplicate intake
   "Date.now()>=Date.parse(event.begins_at)"]){
   assert.ok(edge.includes(needle),needle);
  }
- assert.ok(edge.includes("new TextDecoder().decode(bytes.slice(0,5))!=='%PDF-'"));
+ assert.ok(edge.includes('validatePaymentPdfStructure(bytes)'));
+ const pdfSource=fs.readFileSync('supabase/functions/imperion-register/payment-pdf-review.mjs','utf8');
+ assert.ok(pdfSource.includes('INVALID_PDF_STRUCTURE'));
+ assert.ok(pdfSource.includes('UNSAFE_PDF_FEATURE'));
  assert.ok(!edge.includes('bank_verified_at:new Date()'));
 });
 test('one canonical form on all locales, including quote verification before PDF',()=>{
@@ -153,7 +156,8 @@ test('QR Platba instruction is unique, amount-locked, and cannot substitute bank
 
 test('already-transferred PDF is private, manually reviewed, and excluded from bank automation',()=>{
  for(const part of ["if(action==='manual_proof'){",
-   "if((isOsVc&&!isOsVcHema)||(!training&&!isOsVcHema)||!proof ||",
+   "if(!proof||!['Družina Moravy, z. s.','Aliaksei Chareshneu (OSVČ)'].includes(String(lookup.data.data_controller)))",
+   "proofRecipient!==expectedRecipient",
    "payment_pdf_review_status:'NEEDS_MANUAL_REVIEW'",
    "payment_pdf_review_flags:['NO_APPROVED_PAYMENT_QUOTE','RECIPIENT_SELF_REPORTED_'+proofRecipient]",
    "payment_bank_check_after:null",

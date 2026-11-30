@@ -255,3 +255,59 @@ test('Homepage exposes the direct canonical link in all four languages',async({p
   await expect(page.locator('.dm-root-fast-entry a:visible')).toHaveAttribute('href','register/?lang='+lang);
  }
 });
+
+
+const paidEventFixtures=[
+ {lang:'cs',category:'Guided Walk',community:'BrnoWalkers / OSVČ',seller:'Aliaksei Chareshneu (OSVČ)',kind:'OSVC_EVENT'},
+ {lang:'en',category:'Workshop',community:'Other',seller:'Aliaksei Chareshneu (OSVČ)',kind:'OSVC_EVENT'},
+ {lang:'ru',category:'Children\'s Quest',community:'Družina Moravy',seller:'Družina Moravy, z. s.',kind:'MANUAL_EVENT'},
+ {lang:'uk',category:'Future paid category',community:'Other',seller:'Družina Moravy, z. s.',kind:'MANUAL_EVENT'}
+];
+for(const fx of paidEventFixtures){
+ test('Universal paid event PDF gate: '+fx.lang+' '+fx.category,async({page})=>{
+  const event={...mockEvent(),event_id:'PAID-EVENT-QA-'+fx.lang,title:'Synthetic paid event',
+   category:fx.category,community:fx.community,data_controller:fx.seller,contact_activity:false,
+   price_czk:190,paymentProofRequired:true,trainingPayment:{kind:fx.kind,status:'AWAITING_ORGANIZER_GO',
+    proofRequired:true,sessionPaymentOpen:false,tiers:[{tier:'STANDARD',baseCzk:190,surchargeCzk:0,totalCzk:190}]}};
+  const calls=[];
+  await mockApi(page,event,request=>{
+   calls.push(request);
+   if((request.headers()['content-type']||'').startsWith('multipart/'))return {ok:true,status:'RECEIVED',
+    registrationCompleted:true,paymentEvidenceStatus:'PROOF_RECEIVED',bankVerified:false,confirmed:false};
+   return {ok:true,status:'PAYMENT_DRAFT',registrationCompleted:false,proofRequired:true,
+    reference:'11111111-1111-4111-8111-111111111111',resumeToken:'A'.repeat(43),confirmed:false,bankVerified:false};
+  });
+  await page.goto('/register/?lang='+fx.lang+'&event='+event.event_id);
+  await page.locator('#firstName').fill('Synthetic');await page.locator('#lastName').fill('Visitor');
+  await page.locator('#email').fill('fixture@example.test');await page.locator('#phone').fill('+420702000000');
+  await page.locator('#safety').check();
+  await openLegacyPayment(page);
+  await expect(page.locator('#paymentProofField')).toBeVisible();
+  await page.locator('#submit').click();
+  await expect(page.locator('#result')).toBeVisible();
+  const draftTitle={cs:'Rozpracovaná platba',en:'Payment draft',ru:'Черновик оплаты',uk:'Чернетка оплати'}[fx.lang];
+  await expect(page.locator('#result h3').first()).toContainText(draftTitle);
+  expect(calls).toHaveLength(1);
+  expect(JSON.parse(calls[0].postData()).eventId).toBe(event.event_id);
+  await expect(page.locator('#result input[type=file]')).toBeVisible();
+  await page.locator('#result input[type=file]').setInputFiles({name:'synthetic-fixture.pdf',mimeType:'application/pdf',
+   buffer:Buffer.from('%PDF-1.4\n% SYNTHETIC TEST ONLY\n'+'.'.repeat(200)+'\n%%EOF\n')});
+  await page.locator('#result input[type=file]').locator('..').getByRole('button').first().click();
+  await expect(page.locator('#result h3').first()).not.toContainText(draftTitle);
+  expect(calls).toHaveLength(2);expect(calls[1].postData()).toContain('manual_proof');
+  expect(calls[1].postData()).toContain(fx.seller.startsWith('Aliaksei')?'OSVC':'DRUZINA');
+  await expect(page.locator('#result input[type=file]')).toHaveCount(0);
+ });
+}
+test('Universal free event remains a normal RSVP without PDF',async({page})=>{
+ const free={...mockFree(),event_id:'FREE-WALK-QA',category:'Hike',community:'BrnoWalkers / OSVČ',
+  contact_activity:false,paymentProofRequired:false,data_controller:'Aliaksei Chareshneu (OSVČ)'};
+ const requests=await mockApi(page,free,()=>({ok:true,status:'RECEIVED',registrationCompleted:true,confirmed:false}));
+ await page.goto('/register/?lang=en&event='+free.event_id);
+ await page.locator('#firstName').fill('Synthetic');await page.locator('#lastName').fill('Visitor');
+ await page.locator('#email').fill('fixture@example.test');await page.locator('#phone').fill('+420702000000');
+ await page.locator('#safety').check();await expect(page.locator('#trainingPayment')).toBeHidden();
+ await page.locator('#submit').click();await expect(page.locator('#result')).toBeVisible();
+ await expect(page.locator('#result h3').first()).not.toContainText('Payment draft');
+ expect(requests).toHaveLength(1);
+});

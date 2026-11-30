@@ -27,6 +27,17 @@ function regpDate_(value) {
   return new Date(value);
 }
 
+// The legacy Apps Script portal cannot store/validate private bank PDFs.
+ // Only explicitly free events can be written here. Paid and unknown prices
+ // must go through the canonical site and its server-side proof gate.
+function regpExplicitlyFree_(price) {
+  return (typeof price==='number' || typeof price==='string') &&
+    String(price).trim()!=='' && Number.isFinite(Number(price)) && Number(price)===0;
+}
+function regpCanonicalUrl_(eventId,language) {
+  var locale=['en','cs','ru','uk'].indexOf(language)>=0?language:'en';
+  return PORTAL_BASE+'register/?event='+encodeURIComponent(eventId)+'&lang='+locale;
+}
 function regpEvents_() {
   var sh = SpreadsheetApp.openById(SPREADSHEET_ID).getSheetByName(EVENTS_SHEET_NAME);
   if (!sh) throw new Error('Event registry is unavailable');
@@ -64,6 +75,7 @@ function regpEvents_() {
       price:price === '' || price === null ? 'Check event details' :
         (Number(price) === 0 ? 'Free' : String(price) + ' Kč (subject to confirmation)'),
       dataController:controller.slice(0,180), rulesUrl:rulesUrl,
+      requiresCanonicalRegistration:!regpExplicitlyFree_(price),
       additionalSafety:isContact,sortKey:dt.getTime()
     });
   });
@@ -137,6 +149,10 @@ function regpSubmit(payload) {
   if (!erow || String(erow[eh.indexOf('Status')]) !== 'Active'
       || String(erow[eh.indexOf('Registration_Mode')]).toUpperCase() !== 'OPEN')
       throw new Error('This event is not accepting registrations');
+  // Re-read authoritative price immediately before any CRM write.
+  if (!regpExplicitlyFree_(erow[eh.indexOf('Price_CZK')])) {
+    return {ok:false,recorded:false,status:'CANONICAL_FORM_REQUIRED',registrationUrl:regpCanonicalUrl_(id,locale)};
+  }
   var eventDate=regpDate_(erow[eh.indexOf('Start_DateTime')]);
   var sh = ss.getSheetByName(REGISTRATIONS_SHEET_NAME);
   var values = sh.getDataRange().getValues(), heads=values[0]||[];

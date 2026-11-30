@@ -5,7 +5,7 @@
  */
 import { createClient } from 'npm:@supabase/supabase-js@2.112.3';
 import { verifiedBankIban, createTrainingSpd } from './training-qr.mjs';
-import { inspectPaymentPdf } from './payment-pdf-review.mjs';
+import { inspectPaymentPdf, validatePaymentPdfStructure } from './payment-pdf-review.mjs';
 import { handleCart } from './cart.mjs';
 
 const ALLOWED_ORIGIN = 'https://aliaksei-chareshneu.github.io';
@@ -170,6 +170,18 @@ async function readSmallMultipart(req:Request,contentType:string){
   for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength;}
   return new Request('https://upload.invalid/',{method:'POST',headers:{'content-type':contentType},body:bytes}).formData();
 }
+// Every positive-price event uses the same registration-completion policy.
+function requiresPaymentPdf(e:any){
+  return Number.isFinite(Number(e?.price_czk))&&Number(e.price_czk)>0;
+}
+function manualProofPolicy(e:any){
+  if(!requiresPaymentPdf(e))return null;
+  const osvc=e.data_controller==='Aliaksei Chareshneu (OSVČ)';
+  if(!osvc&&e.data_controller!=='Družina Moravy, z. s.')return null;
+  return {kind:'MANUAL_EVENT',status:'AWAITING_ORGANIZER_GO',late48h:false,
+    sessionPaymentOpen:false,tiers:[{tier:'STANDARD',baseCzk:Number(e.price_czk),surchargeCzk:0,totalCzk:Number(e.price_czk)}],
+    proofRequired:true,requiresPersonalConfirmation:true};
+}
 // Personal HEMA teaching uses the sole trader as the legal seller. The
 // nonprofit's attendance/membership and historic payments remain separate.
 function osvcQuote(e:any,now=Date.now(),privateBank=false,tier:TrainingTier='STANDARD'){
@@ -224,7 +236,7 @@ async function pdfInfo(file:File){
   if(file.size<100||file.size>MAX_PDF_BYTES||!file.name.toLowerCase().endsWith('.pdf')
     ||(file.type&&file.type!=='application/pdf'))throw new Error('invalid_pdf');
   const bytes=new Uint8Array(await file.arrayBuffer());
-  if(new TextDecoder().decode(bytes.slice(0,5))!=='%PDF-')throw new Error('invalid_pdf');
+  validatePaymentPdfStructure(bytes);
   const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));
   return {hash:Array.from(digest).map(x=>x.toString(16).padStart(2,'0')).join(''),bytes};
 }
@@ -257,8 +269,10 @@ Deno.serve(async (req:Request):Promise<Response>=>{
     return reply({events:(data||[]).filter(e=>registrationStillOpen(e.event_id)).map(e=>{
       const {training_payment_recipient,training_payment_account,
         osvc_payment_recipient,osvc_payment_account,...safe}=e;
-      return {...safe,trainingPayment:publicTrainingQuote(e)||publicOsVcQuote(e)};
-    }),version:'2026-11-19-event-checkout-v2',bookingConfirmed:false},200,origin);
+      const payment=publicTrainingQuote(e)||publicOsVcQuote(e)||manualProofPolicy(e);
+      return {...safe,paymentProofRequired:requiresPaymentPdf(e),
+        trainingPayment:payment?{...payment,proofRequired:requiresPaymentPdf(e)}:null};
+    }),version:'2026-11-28-paid-event-pdf-gate',bookingConfirmed:false},200,origin);
   }
   // POST requires a real browser origin. A non-browser script can forge it,
   // so we also validate strictly and rate-limit server-side.
@@ -305,13 +319,14 @@ Deno.serve(async (req:Request):Promise<Response>=>{
       return reply({error:'too_many_requests'},429,origin);
     const h=await tokenHash(code);
     const {data,error}=await api.from('imperion_rsvp_submissions')
-      .select('payment_evidence_status,bank_verified_at')
+      .select('status,payment_evidence_status,bank_verified_at')
       .eq('event_id',eid).eq('email',email).eq('first_name',first)
       .eq('last_name',last).eq('payment_status_token_hash',h)
       .gt('retention_until',new Date().toISOString()).maybeSingle();
     if(error)return reply({error:'temporarily_unavailable'},503,origin);
     if(!data)return reply({error:'invalid_payment_code'},400,origin);
     return reply({ok:true,paymentEvidenceStatus:data.payment_evidence_status,
+      registrationStatus:data.status,registrationCompleted:data.status!=='PAYMENT_DRAFT',
       bankVerified:!!data.bank_verified_at,
       confirmed:false},200,origin); // PDF is not bank proof or a seat confirmation
   }
@@ -429,13 +444,17 @@ Deno.serve(async (req:Request):Promise<Response>=>{
   }
   const resumeToken=String(body.paymentResumeToken||'').trim();
   const action=String(body.action||'submit');
+  const paidEvent=requiresPaymentPdf(event);
+  const supportedSeller=!!manualProofPolicy(event);
+  const paidEventDraft=!resumeToken && v.rsvp==='YES' && paidEvent;
+  if(paidEventDraft&&!supportedSeller)return reply({error:'payment_not_open'},409,origin);
   if(!['submit','quote','manual_proof'].includes(action))return reply({error:'invalid_request'},400,origin);
   if(resumeToken&&!/^[A-Za-z0-9_-]{43}$/.test(resumeToken))
     return reply({error:'invalid_payment_code'},400,origin);
   if((action==='quote'||action==='manual_proof')&&!resumeToken)
     return reply({error:'payment_code_required'},400,origin);
   if(action==='manual_proof'&&!proof)return reply({error:'payment_pdf_required'},400,origin);
-  if(proof&&(!resumeToken||!payment))return reply({error:'payment_not_open'},400,origin);
+  if(proof&&(!resumeToken||!paidEvent))return reply({error:'payment_not_open'},400,origin);
   const expiry=new Date(new Date(event.ends_at).getTime()+90*86400000);
   let receiptId:string|null=null,issuedToken:string|null=null;
   let proofReceived=false,verifiedQuote:null|NonNullable<ReturnType<typeof trainingQuote>>|NonNullable<ReturnType<typeof osvcQuote>>=null;
@@ -445,7 +464,8 @@ Deno.serve(async (req:Request):Promise<Response>=>{
     // Existing-transfer PDFs are still accepted for private manual review.
     if(!isOsVc && action!=='manual_proof')
       return reply({error:'nonprofit_checkout_disabled'},409,origin);
-    if(!payment||(action!=='manual_proof'&&!payment.sessionPaymentOpen)||v.rsvp!=='YES')
+    if(!paidEvent||!supportedSeller||v.rsvp!=='YES'||
+      (action!=='manual_proof'&&(!payment||!payment.sessionPaymentOpen)))
       return reply({error:'payment_not_open'},409,origin);
     const hashed=await tokenHash(resumeToken);
     const lookup=await api.from('imperion_rsvp_submissions')
@@ -464,11 +484,10 @@ Deno.serve(async (req:Request):Promise<Response>=>{
     if(savedTier!==trainingTier)return reply({error:'training_tier_changed'},409,origin);
     // A customer who ALREADY made a transfer may attach its PDF without an
     // approved quote. Do not advertise payment instructions or auto-match funds.
-    // Restricted to Druzina HEMA, valid one-use code + exact original identity.
+    // All paid events: valid one-use code + exact original identity and matching legal seller.
     // This is document intake for human review, NOT checkout or bank settlement.
     if(action==='manual_proof'){
-      if((isOsVc&&!isOsVcHema)||(!training&&!isOsVcHema)||!proof ||
-        (isOsVcHema&&lookup.data.data_controller!=='Družina Moravy, z. s.'))
+      if(!proof||!['Družina Moravy, z. s.','Aliaksei Chareshneu (OSVČ)'].includes(String(lookup.data.data_controller)))
         return reply({error:'payment_not_open'},409,origin);
       // The public Druzina page states OSVC as the current paid-training
       // provider. Some older individually agreed transfers may be to the z.s.
@@ -476,14 +495,19 @@ Deno.serve(async (req:Request):Promise<Response>=>{
       let proofRecipient:'OSVC'|'DRUZINA';
       try{proofRecipient=safeEnum(body.proofRecipient,['OSVC','DRUZINA']) as 'OSVC'|'DRUZINA';}
       catch{return reply({error:'proof_recipient_required'},400,origin);}
+      // Keep original legally agreed seller; no automatic transfer between entities.
+      const expectedRecipient=lookup.data.data_controller==='Aliaksei Chareshneu (OSVČ)'?'OSVC':'DRUZINA';
+      if(proofRecipient!==expectedRecipient)
+        return reply({error:'provider_mismatch'},409,origin);
       const manualBucket=proofRecipient==='OSVC'?OSVC_PROOF_BUCKET:PROOF_BUCKET;
       let bytes:Uint8Array,hash:string;
       try{const parsed=await pdfInfo(proof);bytes=parsed.bytes;hash=parsed.hash;}
       catch{return reply({error:'invalid_payment_pdf'},400,origin);}
-      const reused=await api.from('imperion_rsvp_submissions').select('id')
-        .eq('payment_pdf_sha256',hash).neq('id',lookup.data.id).limit(1);
-      if(reused.error)return reply({error:'temporarily_unavailable'},503,origin);
-      if(reused.data?.length)return reply({error:'duplicate_payment_pdf'},409,origin);
+      const reused=await Promise.all([
+        api.from('imperion_rsvp_submissions').select('id').eq('payment_pdf_sha256',hash).neq('id',lookup.data.id).limit(1),
+        api.from('imperion_rsvp_carts').select('id').eq('payment_pdf_sha256',hash).limit(1)]);
+      if(reused.some(x=>x.error))return reply({error:'temporarily_unavailable'},503,origin);
+      if(reused.some(x=>x.data?.length))return reply({error:'duplicate_payment_pdf'},409,origin);
       const pdfPath=expiry.toISOString().slice(0,10)+'/'+crypto.randomUUID()+'.pdf';
       const uploaded=await api.storage.from(manualBucket).upload(pdfPath,bytes,{
         contentType:'application/pdf',upsert:false,cacheControl:'0'});
@@ -506,7 +530,7 @@ Deno.serve(async (req:Request):Promise<Response>=>{
         return reply({error:saved.error?.code==='23505'?'duplicate_payment_pdf':'proof_storage_unavailable'},
           saved.error?.code==='23505'?409:503,origin);
       }
-      return reply({ok:true,status:'RECEIVED',reference:saved.data.id,confirmed:false,
+      return reply({ok:true,status:'RECEIVED',registrationCompleted:true,reference:saved.data.id,confirmed:false,
         paymentEvidenceStatus:'PROOF_RECEIVED',pdfReviewStatus:'NEEDS_MANUAL_REVIEW',
         paymentNotApproved:true,bankVerified:false,
         message:'PDF received for manual review only. No bank or seat confirmation.'},200,origin);
@@ -586,10 +610,11 @@ Deno.serve(async (req:Request):Promise<Response>=>{
        body.quotedTier!==savedTier)
       return reply({error:'quote_changed'},409,origin);
     // Prevent reuse across RSVPs. The partial unique index closes concurrent races.
-    const reused=await api.from('imperion_rsvp_submissions').select('id')
-      .eq('payment_pdf_sha256',hash).neq('id',lookup.data.id).limit(1);
-    if(reused.error)return reply({error:'temporarily_unavailable'},503,origin);
-    if(reused.data?.length)return reply({error:'duplicate_payment_pdf'},409,origin);
+    const reused=await Promise.all([
+      api.from('imperion_rsvp_submissions').select('id').eq('payment_pdf_sha256',hash).neq('id',lookup.data.id).limit(1),
+      api.from('imperion_rsvp_carts').select('id').eq('payment_pdf_sha256',hash).limit(1)]);
+    if(reused.some(x=>x.error))return reply({error:'temporarily_unavailable'},503,origin);
+    if(reused.some(x=>x.data?.length))return reply({error:'duplicate_payment_pdf'},409,origin);
     // Automated comparison is an untrusted document review, NEVER bank settlement.
     let review;
     try{review=await inspectPaymentPdf(bytes,{
@@ -626,11 +651,12 @@ Deno.serve(async (req:Request):Promise<Response>=>{
   }else{
     // Registration creates a request, never a paid booking. A secret continuation
     // code is revealed only for a genuinely new RSVP; duplicate contacts get none.
-    issuedToken=payment&&v.rsvp==='YES'?generateResumeToken():null;
+    issuedToken=paidEventDraft?generateResumeToken():null;
     const created=await api.from('imperion_rsvp_submissions').insert({
       event_id:v.eventId,first_name:v.first,last_name:v.last,email:v.email,phone:v.phone,
       age_group:v.age,guardian_name:v.guardianName,guardian_phone:v.guardianPhone,
-      rsvp_status:v.rsvp,safety_acknowledged:true,safety_version:'2026-10-25-v1',
+      rsvp_status:v.rsvp,status:paidEventDraft?'PAYMENT_DRAFT':'RECEIVED_UNCONFIRMED',
+      safety_acknowledged:true,safety_version:'2026-10-25-v1',
       photo_choice:v.photo,marketing_requested:v.future,data_controller:event.data_controller,
       language:v.locale,retention_until:expiry.toISOString(),
       discovery_source:v.discovery,utm_source:v.utmSource,
@@ -645,7 +671,7 @@ Deno.serve(async (req:Request):Promise<Response>=>{
     if(writeError&&writeError.code!=='23505')
       return reply({error:'temporarily_unavailable'},503,origin);
     receiptId=writeError?null:created.data?.id||null;
-    if(!writeError&&v.future){
+    if(!writeError&&v.future&&!paidEventDraft){
       const {error:inviteError}=await api.from('imperion_rsvp_invite_requests').insert({
         data_controller:event.data_controller,email:v.email,first_name:v.first,
         confirmation_status:'PENDING_CONFIRMATION',
@@ -655,6 +681,12 @@ Deno.serve(async (req:Request):Promise<Response>=>{
   }
   // Event-specific logistics only, never marketing; intentionally excluded from
   // the anonymous GET catalog. Minors do not receive a public group invite.
+  if(paidEventDraft){
+    if(!receiptId||!issuedToken)return reply({error:'existing_payment_draft'},409,origin);
+    return reply({ok:true,status:'PAYMENT_DRAFT',registrationCompleted:false,confirmed:false,
+      bankVerified:false,proofRequired:true,reference:receiptId,resumeToken:issuedToken,
+      message:'Payment draft only. Upload a valid bank-transfer PDF to complete registration.'},200,origin);
+  }
   const channels = communityChannels(String(event.community||''), v.locale, v.age, v.rsvp);
   const rawEventGroup = typeof event.updates_group_url === 'string' ? event.updates_group_url : '';
   // Event-specific logistics invitations remain POST-only and must match locale.
@@ -662,7 +694,7 @@ Deno.serve(async (req:Request):Promise<Response>=>{
     (channels.platform === 'whatsapp' && INVITE_LINK.test(rawEventGroup)) ||
     (channels.platform === 'telegram' && TG_PUBLIC_LINK.test(rawEventGroup))
   ) ? rawEventGroup : null;
-  return reply({ok:true,status:'RECEIVED',confirmed:false,
+  return reply({ok:true,status:'RECEIVED',confirmed:false,registrationCompleted:!!receiptId,
     ...(proofReceived&&receiptId?{paymentEvidenceStatus:'PROOF_RECEIVED',bankVerified:false,
       quotedTotalCzk:verifiedQuote?.totalCzk,quotedTier:verifiedQuote?.tier}:{}),
     ...(issuedToken&&receiptId?{reference:receiptId,resumeToken:issuedToken}:{}),

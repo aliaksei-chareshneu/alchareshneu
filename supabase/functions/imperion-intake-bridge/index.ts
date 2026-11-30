@@ -45,6 +45,7 @@ Deno.serve(async (req:Request):Promise<Response>=>{
           : api.from("imperion_rsvp_submissions")
              .select("id,event_id,first_name,last_name,email,phone,age_group,guardian_name,guardian_phone,rsvp_status,safety_acknowledged,safety_version,photo_choice,marketing_requested,data_controller,language,source,status,created_at,retention_until,discovery_source,utm_source,utm_medium,utm_campaign")
              .is("crm_synced_at",null))
+          .neq("status","PAYMENT_DRAFT")
           .order("created_at",{ascending:true}).limit(40),
         api.from("imperion_rsvp_enquiries")
           .select("id,first_name,last_name,contact,contact_kind,visit_type,preferred_day,preferred_date,adult_confirmed,safety_acknowledged,safety_version,language,data_controller,source,status,created_at,retention_until")
@@ -86,7 +87,7 @@ Deno.serve(async (req:Request):Promise<Response>=>{
     if(rsvps.length){
       let q=api.from("imperion_rsvp_submissions").update({
         crm_synced_at:now,...(proofProtocolV2?{payment_crm_synced_at:now}:{})
-      }).in("id",rsvps);
+      }).in("id",rsvps).neq("status","PAYMENT_DRAFT");
       q=proofProtocolV2?q.or("crm_synced_at.is.null,and(payment_evidence_status.in.(PROOF_RECEIVED,BANK_VERIFIED),payment_crm_synced_at.is.null)"):
         q.is("crm_synced_at",null);
       const out=await q.select("id");

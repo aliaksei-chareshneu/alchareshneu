@@ -20,7 +20,9 @@ test('OSVC tour receives a separate quote and evidence workflow, NOT NGO bank co
    "paymentEvidenceStatus:'PROOF_RECEIVED',bankVerified:false",
    "osvc_authorized_at","if(savedTier==='STARTER4')"])
    assert.ok(edge.includes(s),s);
- assert.match(edge,/if\(proof&&\(!resumeToken\|\|!payment\)\)/);
+ assert.match(edge,/if\(proof&&\(!resumeToken\|\|!paidEvent\)\)/);
+ assert.ok(edge.includes('const paidEvent=requiresPaymentPdf(event)'));
+ assert.ok(edge.includes('proofRecipient!==expectedRecipient'));
  assert.ok(sql.includes('osvc_payment_open boolean NOT NULL DEFAULT false'));
  assert.ok(!sql.includes('fio_bank_credit')&&!sql.includes('auto-confirm'));
 });
