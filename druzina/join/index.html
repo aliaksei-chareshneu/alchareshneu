@@ -48,17 +48,7 @@ footer{background:#0f1c29;color:#d6e0e8;padding:34px 0 44px;border-top:2px solid
 <header class="top"><div class="wrap"><a class="brand" href="../">Družina Moravy<small>HISTORICKÝ ŠERM · LARP · KOMUNITA</small></a><div class="navright"><nav class="navlinks" aria-label="Site"><a href="../" data-i="navHome">Klub</a><a href="../cesty/" data-i="navTrain">Výcvik</a><a href="../ranks.html" data-i="navRanks">Hodnosti</a><a href="./" aria-current="page" data-i="navJoin">Zapojit se</a></nav><div class="languages" role="group" aria-label="Language / Jazyk"><button data-lang="cs" aria-pressed="true">CZ</button><button data-lang="en" aria-pressed="false">EN</button><button data-lang="ru" aria-pressed="false">RU</button><button data-lang="uk" aria-pressed="false">UA</button></div></div></div></header>
 <main id="content">
 
-<style>
-[data-dm-thu-proof] [data-dm-local]{display:none}
-html[lang="cs"] [data-dm-thu-proof] [data-dm-local="cs"],html[lang="en"] [data-dm-thu-proof] [data-dm-local="en"],html[lang="ru"] [data-dm-thu-proof] [data-dm-local="ru"],html[lang="uk"] [data-dm-thu-proof] [data-dm-local="uk"]{display:block}
-[data-dm-thu-proof] a{color:#fff1bb;text-decoration:underline;text-underline-offset:3px}
-</style>
-<aside data-dm-thu-proof role="note" style="max-width:1100px;margin:16px auto;padding:15px 19px;border:2px solid #a7c9bc;border-radius:13px;background:#193343;color:#f6f4ee;font:16px/1.55 system-ui,sans-serif">
-<p data-dm-local="cs"><strong>⚔️ Tréninky: středa 25. 11. 17:00–19:00; čtvrtek 26. 11. a sobota 28. 11. 18:00–20:00.</strong> Příští týden také pondělí 30. 11. 18:00–20:00. Sraz: Dukelská třída 157/44, Brno. <a href="/alchareshneu/register/?event=PUB-HEMA-20261126&amp;lang=cs">Nezávazná přihláška na čtvrtek</a>. Účast a bezpečnost potvrdíme individuálně; zatím neplaťte.</p>
-<p data-dm-local="en"><strong>⚔️ Training: Wednesday 25 Nov 17:00–19:00; Thursday 26 and Saturday 28 Nov 18:00–20:00.</strong> Next week also includes Monday 30 Nov 18:00–20:00. Meet at Dukelská třída 157/44, Brno. <a href="/alchareshneu/register/?event=PUB-HEMA-20261126&amp;lang=en">Request a Thursday place</a>. Attendance and training safety require individual confirmation; please don't pay yet.</p>
-<p data-dm-local="ru"><strong>⚔️ Тренировки: среда 25 ноября 17:00–19:00; четверг 26 и суббота 28 ноября 18:00–20:00.</strong> На следующей неделе также понедельник 30 ноября 18:00–20:00. Сбор: Dukelská třída 157/44, Brno. <a href="/alchareshneu/register/?event=PUB-HEMA-20261126&amp;lang=ru">Предварительная запись на четверг</a>. Участие и безопасность подтверждаются отдельно; пока не оплачивайте.</p>
-<p data-dm-local="uk"><strong>⚔️ Тренування: середа 25 листопада 17:00–19:00; четвер 26 і субота 28 листопада 18:00–20:00.</strong> Наступного тижня також понеділок 30 листопада 18:00–20:00. Збір: Dukelská třída 157/44, Brno. <a href="/alchareshneu/register/?event=PUB-HEMA-20261126&amp;lang=uk">Попередній запис на четвер</a>. Участь і безпеку підтвердимо індивідуально; поки не сплачуйте.</p>
-</aside>
+
 
 <!-- The free 14 Nov workshop is completed. Current RSVPs and bank-PDF instructions appear above. -->
 <section class="hero" aria-labelledby="heading"><div class="wrap">
@@ -124,7 +114,14 @@ function render(c){
   const safe=accepted?' [Source: '+source+']':'';
   document.getElementById('firstContact').href=c==='ru'?'https://t.me/Chareshneu':'https://wa.me/420702914842?text='+encodeURIComponent(intro[c]+safe);
   document.getElementById('heroContact').href=document.getElementById('firstContact').href;
-  document.getElementById('startNow').href='../start/?lang='+encodeURIComponent(c);
+  const startUrl=new URL('../start/',location.href);
+  startUrl.searchParams.set('lang',c);
+  const incoming=new URLSearchParams(location.search);
+  for(const [key,max] of Object.entries({utm_source:48,utm_medium:24,utm_campaign:64,src:32})){
+    const value=incoming.get(key);
+    if(value&&value.length<=max&&/^[A-Za-z0-9][A-Za-z0-9_.-]*$/.test(value))startUrl.searchParams.set(key,value);
+  }
+  document.getElementById('startNow').href=startUrl.href;
   document.getElementById('firstEmail').href="mailto:chereshnev.biochem@gmail.com?subject="+encodeURIComponent("Družina Moravy - first visit question"+safe)+"&body="+encodeURIComponent(intro[c]+safe);
 }
 buttons.forEach(b=>b.addEventListener('click',()=>{render(b.dataset.lang);const u=new URL(location.href);u.searchParams.set('lang',b.dataset.lang);history.replaceState(null,'',u)}));

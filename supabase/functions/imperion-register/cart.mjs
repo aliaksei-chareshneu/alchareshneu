@@ -1,4 +1,5 @@
 import { quoteStarter4 } from './cart-packages.mjs';
+import { requiresDruzinaScope, isDruzinaEvent } from './druzina-scope.mjs';
 /* Multi-event RSVP / same-legal-seller bank quote for the existing register endpoint.
  * Private token + service-role-only DB; one transfer is NEVER offered across controllers.
  * Bank proof is not bank settlement or a seat reservation. */
@@ -50,6 +51,17 @@ export async function handleCart(body, proof, req, d) {
       return answer({error:'too_many_requests'},429);
     if (!(await allow('cart_email',buyer.email,5)))
       return answer({error:'too_many_requests'},429);
+    if(requiresDruzinaScope(body)){
+      const catalog=await api.from('imperion_rsvp_events')
+        .select('event_id,community,data_controller')
+        .in('event_id',body.eventIds)
+        .eq('public_listing',true).eq('source_active',true).eq('is_open',true)
+        .eq('registration_mode','FORM').eq('price_verified',true).eq('end_time_verified',true)
+        .gt('begins_at',new Date().toISOString());
+      if(catalog.error)return answer({error:'temporarily_unavailable'},503);
+      if(!Array.isArray(catalog.data)||catalog.data.length!==entries.length||
+         !catalog.data.every(isDruzinaEvent))return answer({error:'event_not_available'},400);
+    }
     const cartToken = generateResumeToken();
     buyer.cartTokenHash = await tokenHash(cartToken);
     buyer.paymentVariableSymbol = generateVariableSymbol();
