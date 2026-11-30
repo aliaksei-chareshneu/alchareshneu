@@ -108,16 +108,10 @@ test('Instagram never sends Družina or BrnoWalkers to legacy personal account',
  const j=job(s,'DRUZINA',{Channel:'instagram',Media_URL:'https://example.org/photo.jpg',Rights_OK:'YES'});
  assert.throws(()=>s.spInstagram_(s.spSource_(j),j),/Brand-specific Instagram credentials missing/);
  values.SOCIAL_IG_USER_ID_DRUZINA='123';values.SOCIAL_IG_ACCESS_TOKEN_DRUZINA='club-token';
- const paths=[];s.spMeta_=(p,body,tok)=>{
-  paths.push([p,tok]);
-  if(p.endsWith('/media'))return{id:'container-1'};
-  if(p.endsWith('/media_publish'))return{id:'post-1'};
-  return{permalink:'https://www.instagram.com/p/real/'};
- };
- const out=s.spInstagram_(s.spSource_(j),j);
- assert.equal(out.id,'post-1');assert.equal(paths.length,3);
- assert.equal(paths[0][1],'club-token');
- assert.match(paths[0][0],/^123\/media$/);
+ let providerCalls=0;s.spMeta_=()=>{providerCalls++;throw Error('UNAPPROVED_PROVIDER_CALL');};
+ // Even valid brand credentials alone cannot authorize an actual effect.
+ assert.throws(()=>s.spInstagram_(s.spSource_(j),j),/OWNER_RELEASE_DISABLED/);
+ assert.equal(providerCalls,0);
 });
 
 test('missing publish receipt is not called published and never auto-retried',()=>{

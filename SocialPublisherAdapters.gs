@@ -110,26 +110,67 @@ function spMeta_(path,body,token) {
  }
  return v;
 }
+/* Read approved immutable JPEG bytes, without arbitrary network fetches. */
+function spInstagramVerifyImage_(release){
+ var r,b,bytes;
+ try{
+  r=UrlFetchApp.fetch(release.media_url,{method:'get',muteHttpExceptions:true,followRedirects:false});
+  if(r.getResponseCode()!==200)throw Error('HTTP');
+  b=r.getBlob();
+  if(String(b.getContentType()).toLowerCase()!=='image/jpeg')throw Error('MIME');
+  bytes=b.getBytes();
+ }catch(_){throw Error('INSTAGRAM_IMAGE_READBACK_UNAVAILABLE');}
+ if(bytes.length<4||bytes.length>8*1024*1024||
+    (bytes[0]&255)!==255||(bytes[1]&255)!==216||
+    (bytes[bytes.length-2]&255)!==255||(bytes[bytes.length-1]&255)!==217||
+    spBytesDigest_(bytes)!==release.media_sha256)
+   throw Error('INSTAGRAM_IMAGE_BYTES_MISMATCH');
+}
 function spInstagram_(event,job){
  var p=PropertiesService.getScriptProperties();
  if(p.getProperty('SOCIAL_INSTAGRAM_ENABLED')!=='true')
    throw Error('SOCIAL_INSTAGRAM_ENABLED not configured');
- // Never cross-post a club image to a different connected personal account.
  var key=event.Community==='Brnowalkers'?'BRNOWALKERS':
    event.Community==='Družina Moravy'?'DRUZINA':'';
  if(!key)throw Error('Instagram community has no authorised brand route');
  var id=p.getProperty('SOCIAL_IG_USER_ID_'+key);
  var tok=p.getProperty('SOCIAL_IG_ACCESS_TOKEN_'+key);
  if(!id||!tok)throw Error('Brand-specific Instagram credentials missing for '+key);
- var container=spMeta_(encodeURIComponent(id)+'/media',
-  {image_url:String(job.Media_URL),caption:String(job.Caption)},tok);
- if(!container.id)throw Error('Meta media container missing; verify before retry');
- var out=spMeta_(encodeURIComponent(id)+'/media_publish',
-  {creation_id:container.id},tok);
- if(!out.id)throw Error('Instagram publish ID missing; verify remote status');
- var link=spMeta_(encodeURIComponent(out.id)+'?fields=permalink',null,tok);
- return {id:String(out.id),url:link.permalink||''};
+ var release=spReleaseGate_(event,job);
+ if(!release||release.account_id!==id||release.brand!==key)
+   throw Error('INSTAGRAM_RELEASE_ROUTE_MISMATCH');
+ var identity;
+ try{identity=spMeta_(encodeURIComponent(id)+'?fields=id',null,tok);}
+ catch(_){throw Error('INSTAGRAM_ACCOUNT_READBACK_UNAVAILABLE');}
+ if(!identity||String(identity.id||'')!==id)
+   throw Error('INSTAGRAM_ACCOUNT_IDENTITY_MISMATCH');
+ spInstagramVerifyImage_(release);
+ function recheck(){
+  if(p.getProperty('SOCIAL_INSTAGRAM_ENABLED')!=='true'||
+     p.getProperty('SOCIAL_IG_ACCESS_TOKEN_'+key)!==tok)
+    throw Error('INSTAGRAM_RELEASE_DISABLED_OR_TOKEN_CHANGED');
+  return spAssertMediaReleaseUnchanged_(event,job,release);
+ }
+ var checked=recheck(),container;
+ try{container=spMeta_(encodeURIComponent(id)+'/media',JSON.parse(checked.metadata_json),tok);}
+ catch(_){throw Error('INSTAGRAM_CONTAINER_UNCERTAIN_RECONCILE');}
+ var cid=String(container&&container.id||'');
+ if(!/^[0-9]{5,24}$/.test(cid))throw Error('INSTAGRAM_CONTAINER_RECEIPT_UNVERIFIED_RECONCILE');
+ try{recheck();}catch(_){throw Error('INSTAGRAM_CONTAINER_REVIEW_REQUIRED:'+cid);}
+ var out;
+ try{out=spMeta_(encodeURIComponent(id)+'/media_publish',{creation_id:cid},tok);}
+ catch(_){throw Error('INSTAGRAM_PUBLISH_UNCERTAIN_RECONCILE:'+cid);}
+ var post=String(out&&out.id||'');
+ if(!/^[0-9]{5,24}$/.test(post))throw Error('INSTAGRAM_PUBLISH_RECEIPT_UNVERIFIED_RECONCILE:'+cid);
+ var link;
+ try{link=spMeta_(encodeURIComponent(post)+'?fields=id,permalink',null,tok);}
+ catch(_){throw Error('INSTAGRAM_POST_READBACK_REQUIRED:'+post);}
+ if(!link||String(link.id||'')!==post||
+    !/^https:\/\/(?:www\.)?instagram\.com\/p\/[A-Za-z0-9_-]+\/?$/.test(String(link.permalink||'')))
+   throw Error('INSTAGRAM_POST_READBACK_REQUIRED:'+post);
+ return {id:post,url:link.permalink};
 }
+
 /* YouTube short uploader using official videos.insert, for small Drive video blobs
  * only (<=20 MiB). The user must explicitly authorize youtube.upload scope.
  * Larger files go to existing local ShortFactory worker, not Apps Script memory.
@@ -163,39 +204,55 @@ function spYoutubeOwnerChannel_(event,token,props){
 }
 function spYoutube_(event,job){
  var props=PropertiesService.getScriptProperties();
- if(props.getProperty('SOCIAL_YOUTUBE_ENABLED')!=='true')
-   throw Error('YouTube upload disabled. Add OAuth youtube.upload and enable only after test.');
- if(String(job.Visibility)==='public' &&
-    props.getProperty('SOCIAL_YOUTUBE_PUBLIC_ENABLED')!=='true')
-   throw Error('Public automatic YouTube posts not approved in Script Properties');
+ function enabled(){
+  if(props.getProperty('SOCIAL_YOUTUBE_ENABLED')!=='true')
+    throw Error('YouTube upload disabled. Add OAuth youtube.upload and enable only after test.');
+  if(String(job.Visibility)==='public' &&
+     props.getProperty('SOCIAL_YOUTUBE_PUBLIC_ENABLED')!=='true')
+    throw Error('Public automatic YouTube posts not approved in Script Properties');
+ }
+ enabled();
+ var release=spReleaseGate_(event,job);
+ if(!release||!release.account_id||!release.sha256)
+   throw Error('YOUTUBE_RELEASE_BINDING_MISSING');
  var youtubeToken=ScriptApp.getOAuthToken();
- spYoutubeOwnerChannel_(event,youtubeToken,props);
+ if(spYoutubeOwnerChannel_(event,youtubeToken,props)!==release.account_id)
+   throw Error('YOUTUBE_APPROVED_CHANNEL_MISMATCH');
+ spAssertMediaReleaseUnchanged_(event,job,release);
  var file=DriveApp.getFileById(String(job.Video_Drive_ID));
- if(!/^video\//.test(file.getMimeType()))throw Error('Drive file is not a video');
- if(file.getSize()>20*1024*1024)throw Error('Video >20MiB: use existing ShortFactory uploader');
- var blob=file.getBlob();
+ var size=file.getSize();
+ if(file.getMimeType()!==release.media_mime_type)
+   throw Error('YOUTUBE_VIDEO_MIME_MISMATCH');
+ if(!Number.isSafeInteger(size)||size<=0||size>20*1024*1024)
+   throw Error('Video >20MiB or invalid size: use existing ShortFactory uploader');
+ var blob=file.getBlob(),videoBytes=blob.getBytes();
+ if(blob.getContentType()!==release.media_mime_type||videoBytes.length!==size||
+    spBytesDigest_(videoBytes)!==release.media_sha256)
+   throw Error('YOUTUBE_VIDEO_BYTES_MISMATCH');
+ enabled();
+ var checked=spAssertMediaReleaseUnchanged_(event,job,release);
  var boundary='imperion'+Utilities.getUuid().replace(/-/g,'');
- var metadata={
-  snippet:{title:String(event.Title).slice(0,100),
-   description:String(job.Caption).slice(0,4800),categoryId:'22'},
-  status:{privacyStatus:String(job.Visibility),
-   selfDeclaredMadeForKids:String(job.Made_For_Kids).toUpperCase()==='YES'}
- };
  var start='--'+boundary+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'
-   +JSON.stringify(metadata)+'\r\n--'+boundary+'\r\nContent-Type: '+blob.getContentType()+'\r\n\r\n';
+   +checked.metadata_json+'\r\n--'+boundary+'\r\nContent-Type: '+checked.media_mime_type+'\r\n\r\n';
  var end='\r\n--'+boundary+'--';
+ // Upload exactly the byte array that was independently hashed, not a second file read.
  var bytes=Utilities.newBlob(start).getBytes()
-   .concat(blob.getBytes(),Utilities.newBlob(end).getBytes());
- var r=UrlFetchApp.fetch('https://www.googleapis.com/upload/youtube/v3/videos'
-   +'?uploadType=multipart&part=snippet,status',{
-   method:'post',payload:bytes,muteHttpExceptions:true,
-   contentType:'multipart/related; boundary='+boundary,
-   headers:{Authorization:'Bearer '+youtubeToken}
- });
- var v;try{v=JSON.parse(r.getContentText());}
- catch(e){throw Error('YouTube returned unreadable HTTP '+r.getResponseCode());}
- if(r.getResponseCode()>=300||v.error||!v.id)
-   throw Error('YouTube API '+r.getResponseCode()+': '+
-      (v.error&&v.error.message||'no post ID; check Studio before retry'));
+   .concat(videoBytes,Utilities.newBlob(end).getBytes());
+ enabled();
+ spAssertMediaReleaseUnchanged_(event,job,release);
+ var r,v;
+ try{
+  r=UrlFetchApp.fetch('https://www.googleapis.com/upload/youtube/v3/videos'
+    +'?uploadType=multipart&part=snippet,status',{
+    method:'post',payload:bytes,muteHttpExceptions:true,followRedirects:false,
+    contentType:'multipart/related; boundary='+boundary,
+    headers:{Authorization:'Bearer '+youtubeToken}
+  });
+  if(r.getResponseCode()<200||r.getResponseCode()>=300)throw Error('HTTP');
+  v=JSON.parse(r.getContentText());
+ }catch(_){throw Error('YOUTUBE_UPLOAD_UNCERTAIN_RECONCILE');}
+ if(!v||v.error||!/^[A-Za-z0-9_-]{11}$/.test(String(v.id||''))||
+    !v.snippet||String(v.snippet.channelId||'')!==checked.account_id)
+   throw Error('YOUTUBE_RECEIPT_UNVERIFIED_RECONCILE');
  return {id:String(v.id),url:'https://www.youtube.com/watch?v='+encodeURIComponent(v.id)};
 }

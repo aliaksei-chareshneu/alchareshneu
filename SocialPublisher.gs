@@ -123,6 +123,67 @@ function spFacebookReleasePayload_(e,j,accountId){
    sha256:spTextReleaseDigest_(e,j,'facebook-page-text-v1',id,id,text,'PLAIN')};
 }
 
+
+/* Media approvals bind bytes and the actual effect, not merely a mutable Drive ID or URL. */
+function spMediaReleasePayload_(e,j,accountId,mediaHash,mime){
+ var id=String(accountId||''),sha=String(mediaHash||''),type=String(mime||'');
+ var key=e.Community==='Družina Moravy'?'DRUZINA':
+   e.Community==='Brnowalkers'?'BRNOWALKERS':e.Community==='OSVC'?'OSVC':'';
+ if(!key||e.Status!=='Active'||e.Category==='Corporate'||!e.Event_ID||
+    String(j.Event_ID||'')!==String(e.Event_ID))
+   throw Error('MEDIA_RELEASE_SOURCE_MISMATCH');
+ if(!/^[a-f0-9]{64}$/.test(sha))throw Error('MEDIA_SHA256_REQUIRED');
+ var channel=j.Channel,route=id,metadata='',url='',schema='';
+ if(channel==='instagram'){
+   if(key==='OSVC'||!/^[0-9]{5,24}$/.test(id))
+     throw Error('INSTAGRAM_STABLE_ACCOUNT_REQUIRED');
+   url=String(j.Media_URL||'');
+   // Only a pinned public source in the existing repository. No arbitrary URL fetch,
+   // moving branches, Pages URLs, redirects, query strings, or Drive public links.
+   if(!/^https:\/\/raw\.githubusercontent\.com\/aliaksei-chareshneu\/alchareshneu\/[a-f0-9]{40}\/images\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_-][A-Za-z0-9_.-]*\.jpe?g$/i.test(url))
+     throw Error('INSTAGRAM_IMMUTABLE_IMAGE_URL_REQUIRED');
+   if(type!=='image/jpeg'||j.Video_Drive_ID)
+     throw Error('INSTAGRAM_JPEG_IMAGE_EFFECT_REQUIRED');
+   var caption=String(j.Caption||'');
+   if(!caption.trim()||caption.length>2200)throw Error('INSTAGRAM_CAPTION_INVALID');
+   metadata=JSON.stringify({image_url:url,caption:caption});
+   schema='instagram-pinned-jpeg-v1';
+ }else if(channel==='youtube'){
+   if(!/^UC[a-zA-Z0-9_-]{22}$/.test(id)||
+      !/^[A-Za-z0-9_-]{10,200}$/.test(String(j.Video_Drive_ID||'')))
+     throw Error('YOUTUBE_STABLE_CHANNEL_OR_VIDEO_REQUIRED');
+   if(!/^video\/[A-Za-z0-9.+-]{1,60}$/.test(type))
+     throw Error('YOUTUBE_VIDEO_MIME_REQUIRED');
+   if(['private','unlisted','public'].indexOf(j.Visibility)<0||
+      ['YES','NO'].indexOf(String(j.Made_For_Kids||'').toUpperCase())<0)
+     throw Error('YOUTUBE_EXACT_PRIVACY_AND_CHILD_SETTING_REQUIRED');
+   if(!String(e.Title||'').trim()||!String(j.Caption||'').trim())
+     throw Error('YOUTUBE_TITLE_OR_DESCRIPTION_MISSING');
+   metadata=JSON.stringify({
+    snippet:{title:String(e.Title).slice(0,100),description:String(j.Caption).slice(0,4800),categoryId:'22'},
+    status:{privacyStatus:String(j.Visibility),selfDeclaredMadeForKids:String(j.Made_For_Kids).toUpperCase()==='YES'}
+   });
+   schema='youtube-exact-video-v1';
+ }else throw Error('UNSUPPORTED_MEDIA_EFFECT');
+ var binding=JSON.stringify([metadata,sha,type]);
+ return {account_id:id,route:route,brand:key,media_sha256:sha,media_mime_type:type,
+  media_url:url,metadata_json:metadata,video_id:String(j.Video_Drive_ID||''),
+  sha256:spTextReleaseDigest_(e,j,schema,route,id,binding,'MEDIA')};
+}
+function spBytesDigest_(bytes){
+ return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,bytes).map(function(b){
+   return ('0'+(b&255).toString(16)).slice(-2);
+ }).join('');
+}
+function spAssertMediaReleaseUnchanged_(event,job,release){
+ var checked=spReleaseGate_(event,job);
+ if(!checked||!release||!release.sha256||checked.sha256!==release.sha256||
+    checked.account_id!==release.account_id||checked.media_sha256!==release.media_sha256||
+    checked.media_mime_type!==release.media_mime_type||checked.metadata_json!==release.metadata_json)
+   throw Error('MEDIA_RELEASE_CHANGED_BEFORE_EFFECT');
+ return checked;
+}
+
 function spReleaseGate_(e,j){
  var props;
  try{props=PropertiesService.getScriptProperties();}
@@ -201,6 +262,19 @@ function spReleaseGate_(e,j){
    if(!/^[a-f0-9]{64}$/.test(String(g.payload_sha256||''))||g.payload_sha256!==fb.sha256)
      throw Error('FACEBOOK_EXACT_PAYLOAD_GO_MISMATCH');
    return fb;
+ }
+ if(j.Channel==='instagram'||j.Channel==='youtube'){
+   if(j.Channel==='instagram'&&g.instagram_effect!=='CREATE_AND_PUBLISH_IMAGE')
+     throw Error('INSTAGRAM_UNAPPROVED_MEDIA_EFFECT');
+   if(j.Channel==='youtube'&&g.youtube_effect!=='VIDEO_INSERT')
+     throw Error('YOUTUBE_UNAPPROVED_MEDIA_EFFECT');
+   var media=spMediaReleasePayload_(e,j,g.account_id,g.media_sha256,g.media_mime_type);
+   var key=(j.Channel==='instagram'?'SOCIAL_IG_USER_ID_':'SOCIAL_YOUTUBE_CHANNEL_ID_')+media.brand;
+   if(props.getProperty(key)!==media.account_id)
+     throw Error('MEDIA_ROUTE_ACCOUNT_MISMATCH');
+   if(!/^[a-f0-9]{64}$/.test(String(g.payload_sha256||''))||g.payload_sha256!==media.sha256)
+     throw Error('MEDIA_EXACT_PAYLOAD_GO_MISMATCH');
+   return media;
  }
  return true;
 }

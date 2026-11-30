@@ -86,6 +86,8 @@ test('YouTube upload cannot cross OAuth legal entity or proceed without owner ch
    SOCIAL_YOUTUBE_CHANNEL_ID_BRNOWALKERS:personal};
  s.PropertiesService={getScriptProperties:()=>({getProperty:k=>props[k]||''})};
  s.ScriptApp={getOAuthToken:()=> 'synthetic-oauth-token'};
+ // Adapter-only identity boundary test; separate tests below exercise the real GO.
+ s.spReleaseGate_=()=>({account_id:club,sha256:'synthetic-adapter-only'});
  let providerId=personal,code=200,fetches=0,driveReads=0;
  s.UrlFetchApp={fetch:(url,opts)=>{
    fetches++;assert.equal(url,'https://www.googleapis.com/youtube/v3/channels?part=id&mine=true');
@@ -276,3 +278,121 @@ test('Facebook explicit body-link exception is still bound to the exact approved
 });
 test('Facebook uncertain provider send never becomes a receipt',()=>{const x=facebookFixture();x.st.failSend=true;assert.throws(()=>x.s.spSend_(x.e,x.j),/FACEBOOK_SEND_UNCERTAIN_RECONCILE/);assert.equal(x.st.sends,1);assert.equal(x.st.receipts,0)});
 test('Facebook mismatched receipt page never becomes a confirmed receipt',()=>{const x=facebookFixture();x.st.badReceipt=true;assert.throws(()=>x.s.spSend_(x.e,x.j),/FACEBOOK_RECEIPT_UNVERIFIED_RECONCILE/);assert.equal(x.st.sends,1);assert.equal(x.st.receipts,0)});
+
+
+function mockDigestAndBlob(s){
+ s.Utilities={...s.Utilities,computeDigest:(alg,v,cs)=>Array.from(crypto.createHash(alg).update(typeof v==='string'?v:Buffer.from(v),cs).digest()),getUuid:()=> 'synthetic-boundary',newBlob:v=>({getBytes:()=>Array.from(Buffer.from(v))})};
+}
+function byteHash(v){return crypto.createHash('sha256').update(Buffer.from(v)).digest('hex')}
+function mediaFixture(channel){
+ const x=telegramFixture(),{s,e,j,go,props,st}=x;
+ mockDigestAndBlob(s);
+ j.Channel=channel;j.Rights_OK='YES';go.channel=channel;go.media_rights_verified=true;
+ st.sends=0;st.reads=0;st.creates=0;st.fileReads=0;st.imageReads=0;
+ const id=channel==='instagram'?'123456789012345':'UC'+'C'.repeat(22);
+ go.account_id=id;st.providerId=id;
+ props['SOCIAL_ACCOUNT_ID_Dru_ina_Moravy_z_s__'+channel]=id;
+ if(channel==='instagram'){
+  const url='https://raw.githubusercontent.com/aliaksei-chareshneu/alchareshneu/'+'a'.repeat(40)+'/images/synthetic.jpg';
+  j.Media_URL=url;go.media_binding=url;go.media_mime_type='image/jpeg';
+  st.bytes=[255,216,1,2,255,217];go.media_sha256=byteHash(st.bytes);
+  go.instagram_effect='CREATE_AND_PUBLISH_IMAGE';
+  props.SOCIAL_INSTAGRAM_ENABLED='true';props.SOCIAL_IG_USER_ID_DRUZINA=id;
+  props.SOCIAL_IG_ACCESS_TOKEN_DRUZINA='SYNTHETIC_IG_TOKEN';
+  st.mime='image/jpeg';
+  s.UrlFetchApp={fetch:(u,o)=>{
+   st.imageReads++;assert.equal(u,url);assert.equal(o.method,'get');assert.equal(o.followRedirects,false);
+   return{getResponseCode:()=>200,getBlob:()=>({getContentType:()=>st.mime,getBytes:()=>st.bytes.slice()})}
+  }};
+  s.spMeta_=(path,body,token)=>{
+   assert.equal(token,'SYNTHETIC_IG_TOKEN');
+   if(path===id+'?fields=id'){st.reads++;if(st.onRead)st.onRead();return{id:st.providerId}}
+   if(path===id+'/media'){st.creates++;st.created={...body};if(st.onCreate)st.onCreate();return{id:'123456789'}}
+   if(path===id+'/media_publish'){st.sends++;assert.equal(body.creation_id,'123456789');if(st.failSend)throw Error('SYNTHETIC_SECRET');return{id:'987654321'}}
+   assert.equal(path,'987654321?fields=id,permalink');if(st.badReceipt)throw Error('SYNTHETIC_SECRET');
+   return{id:'987654321',permalink:'https://www.instagram.com/p/Synthetic/'}
+  };
+ }else{
+  j.Video_Drive_ID='syntheticVideoId_12345';j.Visibility='private';j.Made_For_Kids='NO';
+  go.media_binding=j.Video_Drive_ID;go.media_mime_type='video/mp4';go.youtube_effect='VIDEO_INSERT';
+  st.bytes=[1,2,3,4,5];go.media_sha256=byteHash(st.bytes);st.mime='video/mp4';
+  props.SOCIAL_YOUTUBE_ENABLED='true';props.SOCIAL_YOUTUBE_CHANNEL_ID_DRUZINA=id;
+  s.ScriptApp={getOAuthToken:()=> 'SYNTHETIC_YT_TOKEN'};
+  s.DriveApp={getFileById:v=>{st.fileReads++;assert.equal(v,j.Video_Drive_ID);return{
+   getMimeType:()=>st.mime,getSize:()=>st.bytes.length,getBlob:()=>({getContentType:()=>st.mime,getBytes:()=>st.bytes.slice()})
+  }}};
+  s.UrlFetchApp={fetch:(u,o)=>{
+   assert.equal(o.headers.Authorization,'Bearer SYNTHETIC_YT_TOKEN');
+   if(u.includes('channels?')){
+    st.reads++;assert.equal(o.method,'get');if(st.onRead)st.onRead();
+    return{getResponseCode:()=>200,getContentText:()=>JSON.stringify({items:[{id:st.providerId}]})};
+   }
+   assert.match(u,/\/upload\/youtube\/v3\/videos/);st.sends++;st.upload=Buffer.from(o.payload);
+   if(st.failSend)throw Error('SYNTHETIC_SECRET');
+   return{getResponseCode:()=>200,getContentText:()=>JSON.stringify({id:'Synthetic01',snippet:{channelId:st.badReceipt?'WRONG':id}})};
+  }};
+ }
+ go.payload_sha256=s.spMediaReleasePayload_(e,j,id,go.media_sha256,go.media_mime_type).sha256;
+ return {...x,id};
+}
+test('Instagram exact pinned JPEG, account, container and post readback',()=>{
+ const x=mediaFixture('instagram'),out=x.s.spSend_(x.e,x.j);
+ assert.equal(out.id,'987654321');assert.equal(x.st.reads,1);assert.equal(x.st.imageReads,1);
+ assert.equal(x.st.creates,1);assert.equal(x.st.sends,1);
+ assert.deepEqual(x.st.created,{image_url:x.j.Media_URL,caption:x.j.Caption});
+});
+for(const [name,mutate,re] of [
+ ['caption changed',x=>x.j.Caption='different',/PAYLOAD_GO_MISMATCH/],
+ ['mutable or arbitrary image URL',x=>{x.j.Media_URL='https://example.test/image.jpg';x.go.media_binding=x.j.Media_URL},/IMMUTABLE_IMAGE_URL_REQUIRED/],
+ ['wrong route account',x=>x.props.SOCIAL_IG_USER_ID_DRUZINA='999999999',/ROUTE_ACCOUNT_MISMATCH/],
+ ['wrong provider account',x=>x.st.providerId='999999999',/ACCOUNT_IDENTITY_MISMATCH/],
+ ['image bytes changed',x=>x.st.bytes=[255,216,5,6,255,217],/IMAGE_BYTES_MISMATCH/],
+ ['wrong image MIME',x=>x.st.mime='image/png',/IMAGE_READBACK_UNAVAILABLE/],
+ ['missing media hash',x=>delete x.go.media_sha256,/MEDIA_SHA256_REQUIRED/],
+ ['missing effect',x=>delete x.go.instagram_effect,/UNAPPROVED_MEDIA_EFFECT/],
+ ['revoked after account readback',x=>x.st.onRead=()=>x.go.state='REVOKED',/NO_EXACT_SCOPED_OWNER_GO/]
+])test('Instagram '+name,()=>{const x=mediaFixture('instagram');mutate(x);assert.throws(()=>x.s.spSend_(x.e,x.j),re);assert.equal(x.st.creates,0);assert.equal(x.st.sends,0)});
+test('Instagram revocation after container prevents publish and preserves reconciliation ID',()=>{
+ const x=mediaFixture('instagram');x.st.onCreate=()=>x.go.state='REVOKED';
+ assert.throws(()=>x.s.spSend_(x.e,x.j),/CONTAINER_REVIEW_REQUIRED:123456789/);
+ assert.equal(x.st.creates,1);assert.equal(x.st.sends,0);
+});
+test('Instagram uncertain publish and missing post readback remain reconciliation cases',()=>{
+ let x=mediaFixture('instagram');x.st.failSend=true;
+ assert.throws(()=>x.s.spSend_(x.e,x.j),/PUBLISH_UNCERTAIN_RECONCILE:123456789/);
+ assert.equal(x.st.sends,1);
+ x=mediaFixture('instagram');x.st.badReceipt=true;
+ assert.throws(()=>x.s.spSend_(x.e,x.j),/POST_READBACK_REQUIRED:987654321/);
+ assert.equal(x.st.sends,1);
+});
+test('YouTube sends exact approved metadata and the same hashed bytes to verified channel',()=>{
+ const x=mediaFixture('youtube'),out=x.s.spSend_(x.e,x.j);
+ assert.equal(out.id,'Synthetic01');assert.equal(x.st.reads,1);assert.equal(x.st.fileReads,1);
+ assert.equal(x.st.sends,1);assert.ok(x.st.upload.includes(Buffer.from(x.st.bytes)));
+ const p=x.s.spMediaReleasePayload_(x.e,x.j,x.id,x.go.media_sha256,x.go.media_mime_type);
+ assert.ok(x.st.upload.includes(Buffer.from(p.metadata_json)));
+});
+for(const [name,mutate,re] of [
+ ['caption changed',x=>x.j.Caption='different',/PAYLOAD_GO_MISMATCH/],
+ ['title changed',x=>x.e.Title='different',/PAYLOAD_GO_MISMATCH/],
+ ['visibility changed',x=>x.j.Visibility='unlisted',/PAYLOAD_GO_MISMATCH/],
+ ['child-directed setting changed',x=>x.j.Made_For_Kids='YES',/PAYLOAD_GO_MISMATCH/],
+ ['wrong provider channel',x=>x.st.providerId='UC'+'X'.repeat(22),/OAuth channel identity mismatch/],
+ ['wrong configured channel',x=>x.props.SOCIAL_YOUTUBE_CHANNEL_ID_DRUZINA='UC'+'X'.repeat(22),/ROUTE_ACCOUNT_MISMATCH/],
+ ['video bytes changed',x=>x.st.bytes=[9,2,3,4,5],/VIDEO_BYTES_MISMATCH/],
+ ['wrong video MIME',x=>x.st.mime='video/webm',/VIDEO_MIME_MISMATCH/],
+ ['missing hash',x=>delete x.go.media_sha256,/MEDIA_SHA256_REQUIRED/],
+ ['missing effect',x=>delete x.go.youtube_effect,/UNAPPROVED_MEDIA_EFFECT/],
+ ['revoked after channel readback',x=>x.st.onRead=()=>x.go.state='REVOKED',/NO_EXACT_SCOPED_OWNER_GO/]
+])test('YouTube '+name,()=>{const x=mediaFixture('youtube');mutate(x);assert.throws(()=>x.s.spSend_(x.e,x.j),re);assert.equal(x.st.sends,0)});
+test('YouTube explicitly approved public effect still requires separate enabled property',()=>{
+ const x=mediaFixture('youtube');x.j.Visibility='public';
+ x.go.payload_sha256=x.s.spMediaReleasePayload_(x.e,x.j,x.id,x.go.media_sha256,x.go.media_mime_type).sha256;
+ assert.throws(()=>x.s.spSend_(x.e,x.j),/Public automatic YouTube posts not approved/);assert.equal(x.st.sends,0);
+});
+test('YouTube ambiguous upload and wrong-channel response never become confirmed receipts',()=>{
+ let x=mediaFixture('youtube');x.st.failSend=true;
+ assert.throws(()=>x.s.spSend_(x.e,x.j),/UPLOAD_UNCERTAIN_RECONCILE/);assert.equal(x.st.sends,1);
+ x=mediaFixture('youtube');x.st.badReceipt=true;
+ assert.throws(()=>x.s.spSend_(x.e,x.j),/RECEIPT_UNVERIFIED_RECONCILE/);assert.equal(x.st.sends,1);
+});
