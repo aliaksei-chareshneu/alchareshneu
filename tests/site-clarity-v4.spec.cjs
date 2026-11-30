@@ -4,19 +4,33 @@ const API='https://cmrknyhnnehyjpreehcf.supabase.co/functions/v1/imperion-regist
 async function mockCatalog(page,records=[]){
  await page.route(API,r=>r.fulfill({status:200,contentType:'application/json',headers:{'Access-Control-Allow-Origin':'*'},body:JSON.stringify({events:records})}));
 }
-test('homepage has visible Google review badge and genuine public screenshot gallery below the calendar',async({page})=>{
+test('homepage shows all six Google reviews in the selected language',async({page})=>{
  await mockCatalog(page);
+ await page.setViewportSize({width:390,height:840});
  await page.goto('/?lang=ru');
+ const google='https://maps.app.goo.gl/fEbnJHxiVoAx1v498';
  await expect(page.locator('#imp-google-review-badge')).toBeVisible();
- await expect(page.locator('#imp-google-review-badge')).toHaveAttribute('href','https://maps.app.goo.gl/fEbnJHxiVoAx1v498');
- await expect(page.locator('#imp-home-reviews .imp-review-item')).toHaveCount(6);
- const gallery=await page.locator('#imp-home-reviews').evaluate(el=>({
-   calendarBefore:document.querySelector('#impr-calendar')?.compareDocumentPosition(el)&Node.DOCUMENT_POSITION_FOLLOWING,
-   names:Array.from(el.querySelectorAll('img')).map(x=>x.getAttribute('src'))
- }));
- expect(gallery.calendarBefore).toBeTruthy();
- expect(gallery.names.every(x=>x.startsWith('images/reviews/review_'))).toBe(true);
- await expect(page.locator('#imp-home-reviews')).not.toContainText('55');
+ await expect(page.locator('#imp-google-review-badge')).toHaveAttribute('href',google);
+ const section=page.locator('#imp-home-reviews');
+ const cards=section.locator('.imp-review-item');
+ await expect(cards).toHaveCount(6);
+ await expect(section.locator('.imp-review-read-all')).toHaveAttribute('href',google);
+ expect(await section.evaluate(el=>Boolean(document.querySelector('#impr-calendar')
+  .compareDocumentPosition(el)&Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
+ const locales={
+  ru:['Благодарю Алексея','Алексей — из тех гидов','Мне очень понравились','невероятное путешествие в Париж','Прекрасный гид','огромную благодарность'],
+  en:['Thanks, Aliaksei','Aliaksei is the kind of guide','I very much enjoyed','incredible trip to Paris','A fantastic guide','A huge thank you'],
+  cs:['Díky, Alexeji','Aliaksei je přesně ten typ','Moc se mi líbily','úžasný výlet do Paříže','Skvělý průvodce','Moc děkuji Alexejovi'],
+  uk:['Дякую, Алексію','Алексій — із тих гідів','Мені дуже сподобалися','неймовірну подорож до Парижа','Чудовий гід','Щиро дякую Алексію']
+ };
+ for(const [lang,quotes] of Object.entries(locales)){
+  await page.locator('[data-fd-language="'+lang+'"]').click();
+  await expect(page.locator('html')).toHaveAttribute('lang',lang);
+  await expect(cards.locator('blockquote')).toHaveText(quotes.map(quote=>new RegExp(quote)));
+  await expect(cards.locator('small:visible')).toHaveCount(lang==='en'?4:lang==='ru'?3:6);
+ }
+ await expect(section).not.toContainText('55');
+ expect(await section.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
 });
 test('home category deep link filters club and shows tentative weekly Mondays without bookable event IDs',async({page})=>{
  await mockCatalog(page);
