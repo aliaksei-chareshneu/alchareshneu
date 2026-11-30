@@ -9,10 +9,26 @@ function spSetEventReceipt_(event,field,value) {
  var map=getHeaderMap(sheet);
  if(map[field] && event.row) sheet.getRange(event.row,map[field]).setValue(value);
 }
+/* Read-only provider identity proof; never include token or response in errors. */
+function spTelegramVerifyChat_(release){
+ if(!TELEGRAM_BOT_TOKEN)throw Error('Telegram bot not configured');
+ var r,v;
+ try{
+   r=UrlFetchApp.fetch('https://api.telegram.org/bot'+TELEGRAM_BOT_TOKEN+'/getChat',{
+     method:'post',payload:{chat_id:release.route},muteHttpExceptions:true,followRedirects:false});
+   if(r.getResponseCode()!==200)throw Error('HTTP');
+   v=JSON.parse(r.getContentText());
+ }catch(_){throw Error('TELEGRAM_CHAT_READBACK_UNAVAILABLE');}
+ if(!v||v.ok!==true||!v.result||v.result.type!=='channel'||
+    String(v.result.id)!==release.account_id||
+    '@'+String(v.result.username||'').toLowerCase()!==release.route.toLowerCase())
+   throw Error('TELEGRAM_CHAT_IDENTITY_MISMATCH');
+ return true;
+}
 function spSend_(event,job) {
  if(SP_AUTO.indexOf(job.Channel)<0)
    throw Error('Automatic publishing not supported for '+job.Channel);
- spReleaseGate_(event,job); // cannot bypass the dispatcher by calling this adapter directly
+ var release=spReleaseGate_(event,job); // cannot bypass the dispatcher by calling this adapter directly
  switch(job.Channel) {
   case 'telegram':
    if(event.Community!=='Brnowalkers'&&event.Community!=='Družina Moravy'){
@@ -23,10 +39,20 @@ function spSend_(event,job) {
     existing:true,id:String(event.Telegram_Post_ID),
     url:'https://t.me/'+safe+'/'+event.Telegram_Post_ID
    };
-   if(!TELEGRAM_BOT_TOKEN)throw Error('Telegram bot not configured');
-   if(String(job.Caption).length>3900)throw Error('Telegram caption exceeds safe limit');
-   var r=sendTelegramMessage(chat,escapeHtml(job.Caption),null,null);
-   if(!r || !r.result || !r.result.message_id)throw Error('Telegram sent, but receipt ID is missing: check channel');
+   if(!release||release.route!==String(chat)||!release.account_id)
+    throw Error('TELEGRAM_RELEASE_BINDING_MISSING');
+   spTelegramVerifyChat_(release);
+   // Recheck the exact approval after readback and immediately before the effect.
+   var checked=spReleaseGate_(event,job);
+   if(!checked||checked.sha256!==release.sha256||checked.account_id!==release.account_id||
+      checked.route!==release.route||checked.text!==release.text)
+    throw Error('TELEGRAM_RELEASE_CHANGED_BEFORE_SEND');
+   var r;
+   try{r=sendTelegramMessage(checked.account_id,checked.text,null,null);}
+   catch(_){throw Error('TELEGRAM_SEND_UNCERTAIN_RECONCILE');}
+   if(!r||r.ok!==true||!r.result||!r.result.message_id||!r.result.chat||
+      String(r.result.chat.id)!==checked.account_id)
+    throw Error('TELEGRAM_RECEIPT_UNVERIFIED_RECONCILE');
    spSetEventReceipt_(event,'Telegram_Post_ID',r.result.message_id);
    return {id:String(r.result.message_id),url:'https://t.me/'+safe+'/'+r.result.message_id};
   case 'facebook_page':

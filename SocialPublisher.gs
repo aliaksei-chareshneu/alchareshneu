@@ -70,6 +70,36 @@ function spValidate_(e,j){
  * Key/approval must be installed by the account owner in Script Properties.
  * No per-job scope, quota readback or current media rights => no provider call.
  */
+/* Exact, versioned Telegram release payload; no provider call here. */
+function spTelegramReleasePayload_(e,j,accountId){
+ if(e.Status!=='Active'||e.Category==='Corporate'||!e.Event_ID||
+    String(j.Event_ID||'')!==String(e.Event_ID)||
+    ['Brnowalkers','Družina Moravy'].indexOf(e.Community)<0)
+   throw Error('TELEGRAM_RELEASE_SOURCE_MISMATCH');
+ var route=String(getChannelId(e.Community)||''),id=String(accountId||'');
+ if(!/^@[A-Za-z0-9_]{5,32}$/.test(route)||!/^-100[0-9]{5,16}$/.test(id))
+   throw Error('TELEGRAM_STABLE_CHANNEL_ID_REQUIRED');
+ var text=escapeHtml(String(j.Caption||''));
+ if(!text.trim()||text.length>3900)throw Error('TELEGRAM_RELEASE_TEXT_INVALID');
+ function v(x){return x instanceof Date?x.toISOString():String(x==null?'':x);}
+ var fields=[['schema','telegram-text-v1'],['job',v(j.Job_ID)],['event',v(j.Event_ID)],
+   ['entity',v(j.Entity)],['channel',v(j.Channel)],['route',route],['account',id],
+   ['text',text],['parse_mode','HTML'],['scheduled_at',v(j.Scheduled_At)],
+   ['grant_funded',v(j.Grant_Funded)],['grant_text',v(j.Grant_Text)],
+   ['duplicate_checked',v(j.Duplicate_Checked)],['rights',v(j.Rights_OK)],
+   ['media_url',v(j.Media_URL)],['video_id',v(j.Video_Drive_ID)],
+   ['source_community',v(e.Community)],['source_status',v(e.Status)],
+   ['source_category',v(e.Category)],['source_title',v(e.Title)],
+   ['source_description',v(e.Description)],['source_start',v(e.Start_DateTime)],
+   ['source_location',v(e.Location_Address)],['source_location_name',v(e.Location_Name)],
+   ['source_price',v(e.Price_CZK)],['source_cta',v(e.Tally_Form_URL)]];
+ var hash=Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,
+   JSON.stringify(fields),Utilities.Charset.UTF_8).map(function(b){
+     return ('0'+(b&255).toString(16)).slice(-2);
+   }).join('');
+ return {route:route,account_id:id,text:text,sha256:hash};
+}
+
 function spReleaseGate_(e,j){
  var props;
  try{props=PropertiesService.getScriptProperties();}
@@ -131,6 +161,14 @@ function spReleaseGate_(e,j){
      g.pending_requests!==0)
      throw Error('SAFETY_CAPACITY_UNVERIFIED_OR_FULL');
  }
+ if(j.Channel==='telegram'){
+   var payload=spTelegramReleasePayload_(e,j,g.account_id);
+   if(g.telegram_route!==payload.route||
+      !/^[a-f0-9]{64}$/.test(String(g.payload_sha256||''))||
+      g.payload_sha256!==payload.sha256)
+     throw Error('TELEGRAM_EXACT_PAYLOAD_GO_MISMATCH');
+   return payload;
+ }
  return true;
 }
 
@@ -184,13 +222,19 @@ function spRunDue(){
  var l=LockService.getDocumentLock()||LockService.getScriptLock();if(!l.tryLock(1000))return;
  try{
   var s=spJobs_(),m=spMap_(s);
-  var jobs=spItems_(s).filter(function(j){
+  var all=spItems_(s),counts=Object.create(null);
+  all.forEach(function(j){var key=String(j.Job_ID||'');counts[key]=(counts[key]||0)+1;});
+  var jobs=all.filter(function(j){
    if(j.Status!=='APPROVED'||SP_AUTO.indexOf(j.Channel)<0)return false;
    var v=j.Scheduled_At instanceof Date?j.Scheduled_At.getTime():new Date(String(j.Scheduled_At)).getTime();
    return !isNaN(v)&&v<=Date.now();
   }).slice(0,6);
   jobs.forEach(function(j){
    try{
+    if(counts[String(j.Job_ID||'')]!==1||!String(j.Job_ID||''))
+      throw Error('DUPLICATE_OR_MISSING_PUBLISH_JOB_ID');
+    if(j.Attempted_At||j.Post_ID||j.Post_URL)
+      throw Error('PRIOR_ATTEMPT_OR_RECEIPT_RECONCILE_BEFORE_RETRY');
     var e=spSource_(j);spValidate_(e,j);
     spReleaseGate_(e,j); // always verify owner-private scope BEFORE claiming a send
     s.getRange(j.row,m.Status).setValue('CLAIMED');

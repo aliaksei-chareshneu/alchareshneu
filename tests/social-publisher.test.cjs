@@ -4,6 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
+const crypto=require('node:crypto');
 const root=path.resolve(__dirname,'..');
 function load(extra={}){
  const context={Date,Error,JSON,String,Number,RegExp,Object,Array,encodeURIComponent,
@@ -128,29 +129,31 @@ test('owner-private release is mandatory, not a SocialPublishing APPROVED flag',
  assert.match(j.Error,/OWNER_RELEASE_NOT_CONFIGURED/);
 });
 test('scoped release requires independently configured account, timely quota and no unsafe capacity',()=>{
- const s=load();
+ const s=load({getChannelId:()=> '@synthetic_channel',Utilities:{DigestAlgorithm:{SHA_256:'sha256'},
+  Charset:{UTF_8:'utf8'},computeDigest:(alg,v,cs)=>Array.from(crypto.createHash(alg).update(v,cs).digest())}});
  const e=event({Community:'Družina Moravy',Category:'HEMA Training'});
  const t=new Date(),past=new Date(t.getTime()-3600000).toISOString(),future=new Date(t.getTime()+86400000).toISOString();
- const j=job({Job_ID:'J-CLUB-001',Entity:'Družina Moravy z.s.',Status:'APPROVED',Approved_At:t,Channel:'telegram'});
+ const j=job({Job_ID:'J-CLUB-001',Entity:'Družina Moravy z.s.',Status:'APPROVED',Approved_At:t,Scheduled_At:t,Event_ID:e.Event_ID,Channel:'telegram'});
  const approval={state:'ACTIVE',owner_verified:true,approval_ref:'GO-SYNTHETIC-20261113',
-  job_id:j.Job_ID,channel:j.Channel,entity:j.Entity,account_id:'club-channel-123',
+  job_id:j.Job_ID,channel:j.Channel,entity:j.Entity,account_id:'-1001234567890',telegram_route:'@synthetic_channel',
   valid_from:past,valid_until:future,provider_quota_verified:true,
   provider_posts_last_24h:0,max_posts_per_24h:1,quota_readback_at:t.toISOString(),
   recent_posts_reconciled:true,cta_verified:true,legal_and_grant_terms_verified:true,
   opt_out_checked:true,safety_verified:true,safe_capacity:30,confirmed_persons:20,
   promised_places:10,pending_requests:0};
+ approval.payload_sha256=s.spTelegramReleasePayload_(e,j,approval.account_id).sha256;
  const settings={SOCIAL_PUBLISHER_ENABLED:'true',SOCIAL_PUBLISHER_KILL_SWITCH:'false',
-  SOCIAL_ACCOUNT_ID_Dru_ina_Moravy_z_s__telegram:'club-channel-123',
+  SOCIAL_ACCOUNT_ID_Dru_ina_Moravy_z_s__telegram:'-1001234567890',
   ['SOCIAL_GO_'+j.Job_ID]:JSON.stringify(approval)};
  s.PropertiesService={getScriptProperties:()=>({getProperty:k=>settings[k]||''})};
  assert.throws(()=>s.spReleaseGate_(e,j),/SAFETY_CAPACITY/);
  approval.promised_places=2;
  settings['SOCIAL_GO_'+j.Job_ID]=JSON.stringify(approval);
- assert.equal(s.spReleaseGate_(e,j),true);
+ assert.equal(s.spReleaseGate_(e,j).account_id,'-1001234567890');
  approval.account_id='different-channel';
  settings['SOCIAL_GO_'+j.Job_ID]=JSON.stringify(approval);
  assert.throws(()=>s.spReleaseGate_(e,j),/OWNER_ACCOUNT_ID/);
- approval.account_id='club-channel-123';approval.provider_quota_verified=false;
+ approval.account_id='-1001234567890';approval.provider_quota_verified=false;
  settings['SOCIAL_GO_'+j.Job_ID]=JSON.stringify(approval);
  assert.throws(()=>s.spReleaseGate_(e,j),/PROVIDER_QUOTA/);
 });
@@ -166,3 +169,48 @@ test('owner installer includes SocialPublisher only as dry-run-safe source',()=>
  assert.match(content,/SOURCE_INSTALLED_READBACK_VERIFIED/);
  assert.doesNotMatch(content,/newTrigger\(/);
 });
+
+
+// Synthetic-only regressions of the exact Telegram release and queue boundary.
+function telegramFixture(){
+ const now=new Date(), id='-1001234567890', route='@synthetic_channel';
+ const e={Event_ID:'SYN-EVT',Status:'Active',Category:'Community Info',Community:'Družina Moravy',Title:'Synthetic',Description:'Test only'};
+ const j={Job_ID:'SYN-JOB',Event_ID:e.Event_ID,Channel:'telegram',Entity:'Družina Moravy z.s.',Caption:'A & B',Duplicate_Checked:'YES',Grant_Funded:'NO',Approved_At:now,Scheduled_At:now};
+ const go={state:'ACTIVE',owner_verified:true,approval_ref:'GO-SYNTHETIC-123',job_id:j.Job_ID,channel:j.Channel,entity:j.Entity,account_id:id,telegram_route:route,valid_from:new Date(+now-60000).toISOString(),valid_until:new Date(+now+60000).toISOString(),provider_quota_verified:true,provider_posts_last_24h:0,max_posts_per_24h:1,quota_readback_at:now.toISOString(),recent_posts_reconciled:true,cta_verified:true,legal_and_grant_terms_verified:true,opt_out_checked:true};
+ const props={SOCIAL_PUBLISHER_ENABLED:'true',SOCIAL_PUBLISHER_KILL_SWITCH:'false',SOCIAL_ACCOUNT_ID_Dru_ina_Moravy_z_s__telegram:id};
+ const st={route,providerId:id,providerType:'channel',code:200,reads:0,sends:0,receipts:0,sent:null,onRead:null,failSend:false,badReceipt:false};
+ const s=load({TELEGRAM_BOT_TOKEN:'TEST_ONLY',getChannelId:()=>st.route,escapeHtml:x=>x.replaceAll('&','&amp;'),Utilities:{DigestAlgorithm:{SHA_256:'sha256'},Charset:{UTF_8:'utf8'},computeDigest:(alg,v,cs)=>Array.from(crypto.createHash(alg).update(v,cs).digest())},PropertiesService:{getScriptProperties:()=>({getProperty:k=>k==='SOCIAL_GO_'+j.Job_ID?JSON.stringify(go):props[k]})},UrlFetchApp:{fetch:(u,o)=>{st.reads++;assert.match(u,/\/getChat$/);assert.equal(o.payload.chat_id,st.route);if(st.onRead)st.onRead();return{getResponseCode:()=>st.code,getContentText:()=>JSON.stringify({ok:true,result:{id:Number(st.providerId),type:st.providerType,username:st.route.slice(1)}})}}},sendTelegramMessage:(...args)=>{st.sends++;st.sent=args;if(st.failSend)throw Error('TEST_SECRET');return{ok:true,result:{message_id:123,chat:{id:st.badReceipt?1:Number(id)}}}}});
+ s.spSetEventReceipt_=()=>{st.receipts++};
+ go.payload_sha256=s.spTelegramReleasePayload_(e,j,id).sha256;
+ return {s,e,j,go,props,st,id,route};
+}
+test('exact approved payload sends once to stable numeric account, receipt verified',()=>{let {s,e,j,st,id}=telegramFixture();assert.equal(s.spSend_(e,j).id,'123');assert.equal(st.reads,1);assert.equal(st.sends,1);assert.equal(st.receipts,1);assert.deepEqual(st.sent,[id,'A &amp; B',null,null])});
+for(const [name,mutate,re] of [
+ ['caption changed',x=>x.j.Caption='changed',/PAYLOAD_GO_MISMATCH/],
+ ['source price changed',x=>x.e.Price_CZK=100,/PAYLOAD_GO_MISMATCH/],
+ ['route changed',x=>x.st.route='@other_channel',/PAYLOAD_GO_MISMATCH/],
+ ['source id changed',x=>x.e.Event_ID='OTHER',/SOURCE_MISMATCH/],
+ ['legacy approval',x=>delete x.go.payload_sha256,/PAYLOAD_GO_MISMATCH/],
+ ['missing stable channel identity',x=>{x.go.account_id='synthetic_channel';x.props.SOCIAL_ACCOUNT_ID_Dru_ina_Moravy_z_s__telegram='synthetic_channel'},/STABLE_CHANNEL_ID_REQUIRED/],
+ ['kill switch',x=>x.props.SOCIAL_PUBLISHER_KILL_SWITCH='true',/OWNER_RELEASE_DISABLED/],
+ ['quota failure',x=>x.go.provider_quota_verified=false,/QUOTA/],
+ ['provider identity differs',x=>x.st.providerId='-1009999999999',/IDENTITY_MISMATCH/],
+ ['provider is not a channel',x=>x.st.providerType='group',/IDENTITY_MISMATCH/],
+ ['provider readback unavailable',x=>x.st.code=403,/READBACK_UNAVAILABLE/],
+ ['approval revoked during readback',x=>x.st.onRead=()=>x.go.state='REVOKED',/NO_EXACT_SCOPED_OWNER_GO/],
+ ['caption changed during readback',x=>x.st.onRead=()=>x.j.Caption='other',/PAYLOAD_GO_MISMATCH/]
+])test('Telegram '+name,()=>{let x=telegramFixture();mutate(x);assert.throws(()=>x.s.spSend_(x.e,x.j),re);assert.equal(x.st.sends,0);assert.equal(x.st.receipts,0)});
+test('ambiguous send does not log token or create receipt',()=>{let x=telegramFixture();x.st.failSend=true;assert.throws(()=>x.s.spSend_(x.e,x.j),/TELEGRAM_SEND_UNCERTAIN_RECONCILE/);assert.equal(x.st.sends,1);assert.equal(x.st.receipts,0)});
+test('wrong account in receipt cannot become confirmed',()=>{let x=telegramFixture();x.st.badReceipt=true;assert.throws(()=>x.s.spSend_(x.e,x.j),/TELEGRAM_RECEIPT_UNVERIFIED_RECONCILE/);assert.equal(x.st.sends,1);assert.equal(x.st.receipts,0)});
+function telegramDispatcher(x,rows=[x.j]){
+ const {s,e}=x,cols={Status:1,Attempted_At:2,Post_ID:3,Post_URL:4,Error:5};
+ const rev=Object.fromEntries(Object.entries(cols).map(([k,v])=>[v,k]));
+ rows.forEach((j,i)=>{j.row=i+2;j.Status='APPROVED';});
+ s.spJobs_=()=>({getRange(row,col){return{setValue(v){rows[row-2][rev[col]]=v}}}});
+ s.spMap_=()=>cols;s.spItems_=()=>rows;
+ s.LockService={getDocumentLock:()=>({tryLock:()=>true,releaseLock(){}})};
+ s.SpreadsheetApp={flush(){}};s.spSource_=()=>e;s.spValidate_=()=>true;
+}
+test('duplicate Job_ID cannot claim or send either row',()=>{let x=telegramFixture();let duplicate={...x.j};telegramDispatcher(x,[x.j,duplicate]);x.s.spRunDue();assert.equal(x.st.sends,0);assert.match(x.j.Error,/DUPLICATE/);assert.match(duplicate.Error,/DUPLICATE/)});
+test('ambiguous send cannot be retried by resetting APPROVED alone',()=>{let x=telegramFixture();telegramDispatcher(x);x.st.failSend=true;x.s.spRunDue();assert.equal(x.st.sends,1);assert.equal(x.j.Status,'REVIEW_REQUIRED');assert.ok(x.j.Attempted_At);x.j.Status='APPROVED';x.st.failSend=false;x.s.spRunDue();assert.equal(x.st.sends,1);assert.match(x.j.Error,/PRIOR_ATTEMPT/)});
+test('existing receipt cannot be silently reissued',()=>{let x=telegramFixture();telegramDispatcher(x);x.j.Post_ID='123';x.s.spRunDue();assert.equal(x.st.sends,0);assert.match(x.j.Error,/PRIOR_ATTEMPT/)});

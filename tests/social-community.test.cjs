@@ -17,7 +17,7 @@ function load(extra={}){
  return c;
 }
 function job(s,key='BRNOWALKERS',overrides={}){
- return {row:2,Event_ID:s.SP_COMMUNITY_IDS[key],
+ return {row:2,Job_ID:'SYN-COMMUNITY-'+key,Event_ID:s.SP_COMMUNITY_IDS[key],
   Channel:'telegram',Status:'APPROVED',Scheduled_At:new Date(0),
   Caption:s.spCommunityCaption_(key,'telegram'),
   Duplicate_Checked:'YES',Entity:'Owner: informational community',
