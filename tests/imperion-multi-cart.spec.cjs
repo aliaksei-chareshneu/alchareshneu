@@ -37,6 +37,14 @@ for(const lang of ['cs','en','ru','uk']){
    await expect(page.locator('#eventId')).toHaveValue('PUB-HEMA-MULTI-B');
    await pick(page,'Mock First Training');
    await expect(page.locator('#imperionMultiCart .cart-item')).toHaveCount(2);
+   const acceptance=page.locator('#safety');
+   await expect(acceptance).not.toBeChecked();
+   await expect(page.locator('#dmParticipationPolicyLink')).toBeVisible();
+   await expect(page.locator('#dmParticipationPolicyLink')).toHaveAttribute('href','https://aliaksei-chareshneu.github.io/alchareshneu/druzina/safety/?lang='+lang+'#participation-policy');
+   await expect(page.locator('[data-i18n="safetyNote"]')).toContainText('24');
+   await expect(acceptance).toHaveAttribute('required','');
+   await expect(page.locator('#photo')).not.toBeChecked();
+   await expect(page.locator('#future')).not.toBeChecked();
    await page.locator('#firstName').fill('Test');await page.locator('#lastName').fill('Example');
    await page.locator('#email').fill('cart-test@example.invalid');await page.locator('#phone').fill('+420 777 123 456');
    await page.locator('#safety').check();
@@ -163,4 +171,25 @@ test('mobile cart shows count and estimate, then moves focus to contact details 
  await page.getByRole('button',{name:'Enter contact details',exact:true}).click();
  await expect(page.locator('#firstName')).toBeFocused();
  expect(sent).toEqual([]);
+});
+
+// DM-20261201: no implicit consent carried forward when the selected training scope changes.
+test('changing selected Druzina training clears the prior explicit acceptance',async({page})=>{
+ const posted=[];await stub(page,posted);
+ await page.goto('/register/en/?event=PUB-HEMA-MULTI-A');
+ await expect(page.locator('#dmParticipationPolicyLink')).toBeVisible();
+ await page.locator('#safety').check();
+ await pick(page,'Mock Second Training');
+ await expect(page.locator('#safety')).not.toBeChecked();
+ await page.locator('#firstName').fill('Test');
+ await page.locator('#lastName').fill('Visitor');
+ await page.locator('#email').fill('policy-test@example.invalid');
+ await page.locator('#phone').fill('+420 777 123 456');
+ await page.locator('#submit').click();
+ expect(posted).toHaveLength(0);
+ await page.locator('#safety').check();
+ await page.locator('#submit').click();
+ await expect(page.locator('#result')).toBeVisible();
+ expect(posted).toHaveLength(1);
+ expect(posted[0].safety).toBe(true);
 });

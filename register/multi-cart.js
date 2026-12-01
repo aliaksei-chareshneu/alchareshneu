@@ -138,6 +138,33 @@ const layout=byId('rsvpForm')?.querySelector('.event-selection-layout');
 if(!layout)return;
 layout.after(box);
 function currentEvents(){return [...selected].map(eventById).filter(bookable);}
+
+// DM-20261201-v1: reuse the existing required safety acknowledgement, never opt in on behalf of a participant.
+const DM_PARTICIPATION_COPY={"cs":{"head":"Seznámil/a jsem se s pravidly bezpečnosti a účasti na vybraných trénincích a souhlasím s jejich dodržováním (povinné).","note":"Rozhodnutí 24 h předem: v prosinci min. 3 přihlášení, od ledna plán min. 4. Standardní platební podmínky 48 h zůstávají. Přihláška není potvrzená rezervace.","link":"Úplné podmínky účasti a bezpečnosti"},"en":{"head":"I have read the safety and participation rules for my selected training sessions and agree to follow them (required).","note":"Decision 24 h before training: at least 3 registrations in December; planned minimum 4 from January. Standard 48-hour payment terms still apply. An RSVP is not a confirmed booking.","link":"Full participation and safety rules"},"ru":{"head":"Я ознакомился(-ась) с правилами безопасности и участия в выбранных тренировках и согласен(-на) их соблюдать (обязательно).","note":"Решение за 24 часа: в декабре минимум 3 зарегистрированных, с января планируется 4. Стандартные условия оплаты за 48 часов сохраняются. Заявка не является подтверждённой бронью.","link":"Полные условия участия и безопасности"},"uk":{"head":"Я ознайомився(-лася) з правилами безпеки та участі у вибраних тренуваннях і погоджуюся їх дотримуватися (обов’язково).","note":"Рішення за 24 години: у грудні мінімум 3 зареєстровані, із січня плануємо 4. Стандартні умови оплати за 48 годин зберігаються. Заявка не є підтвердженим бронюванням.","link":"Повні умови участі та безпеки"}};
+const dmRegularTraining=e=>!!e&&((e.category==='HEMA Training'&&e.community==='Družina Moravy')||String(e.event_id||'').startsWith('PUB-HEMA-'));
+let dmAcceptedScope='';
+function renderDmParticipation(all){
+ const input=byId('safety'),rules=byId('rulesLink');
+ if(!input||!rules)return;
+ const head=document.querySelector('[data-i18n="safetyHead"]'),note=document.querySelector('[data-i18n="safetyNote"]');
+ if(!head||!note)return;
+ const active=eventById(byId('eventId')?.value);
+ const scope=[...new Set([...all,active].filter(bookable).filter(dmRegularTraining).map(e=>e.event_id))].sort().join('|');
+ if(scope!==dmAcceptedScope){input.checked=false;dmAcceptedScope=scope;}
+ let policy=byId('dmParticipationPolicyLink');
+ if(!policy){policy=document.createElement('a');policy.id='dmParticipationPolicyLink';policy.target='_blank';policy.rel='noopener';policy.style.marginInlineStart='.5em';rules.after(policy);}
+ policy.hidden=!scope;
+ if(scope){
+   const c=DM_PARTICIPATION_COPY[lang()]||DM_PARTICIPATION_COPY.cs;
+   head.textContent=c.head;note.textContent=c.note;
+   policy.href='https://aliaksei-chareshneu.github.io/alchareshneu/druzina/safety/?lang='+lang()+'#participation-policy';
+   policy.textContent=c.link+' ↗';input.dataset.participationPolicy='DM-20261201-v1';
+ }else{
+   if(typeof t==='function'){head.textContent=t('safetyHead');note.textContent=t('safetyNote');}
+   delete input.dataset.participationPolicy;
+ }
+}
+
 function render(){
  const c=C(), f=flow();heading.textContent=f.heading;resTitle.textContent=Q().advanced;
  continueToContact.textContent=f.next;explain.textContent=f.none;
@@ -147,7 +174,7 @@ function render(){
  byId('eventSearchSummary')&&(byId('eventSearchSummary').textContent=Q().search);
  document.body.classList.toggle('hema-quick',currentEvents().some(isHEMA));
  resumeId.placeholder=c.id;resumeToken.placeholder=c.token;check.textContent=c.check;acceptText.textContent=c.accept;
- const all=currentEvents();list.replaceChildren();totals.replaceChildren();
+ const all=currentEvents();renderDmParticipation(all);list.replaceChildren();totals.replaceChildren();
  const countText=f.count.replace('{n}',String(all.length));if(count.textContent!==countText)count.textContent=countText;
  help.textContent=all.length===MAX?f.limit:all.length?f.selected:f.empty;
  cartNextRow.hidden=!all.length;infoDisclosure.hidden=!all.length;
