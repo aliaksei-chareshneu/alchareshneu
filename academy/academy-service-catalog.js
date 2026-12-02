@@ -41,17 +41,19 @@ function info(key,variant,lang){
    else{amount=700;exact=false;mode='PRIVATE_SAFETY_QUOTE';prefix=d.from+' ';}
  }
  if(category==='support'&&key==='medical'){
-   if(index===1){amount=900;exact=false;mode='IN_PERSON_INTERPRETING';prefix=d.from+' ';}
-   else if(index===0){amount=600;exact=false;mode='ONLINE_INTERPRETING';prefix=d.from+' ';}
+   if(index===1){amount=1000;exact=false;mode='IN_PERSON_INTERPRETING';prefix=d.from+' ';}
+   else if(index===0){amount=1000;exact=true;mode='ONLINE_INTERPRETING';}
  }
  // Technical fixed-scope project, fitness special plan and administrative help are quoted.
  if(category==='technical'&&index===1||category==='support'&&key!=='medical'||category==='movement'&&index===2){
    amount=null;exact=false;mode='QUOTE';
  }
+ const interpretingFormats={cs:['Online tlumočení · 60 min','Osobní tlumočení bez výjezdu / doprovod dle nabídky','Další kroky'],en:['Online interpreting · 60 min','In-person interpreting without travel / accompaniment by quote','Practical follow-up'],ru:['Устный перевод онлайн · 60 мин','Лично без выезда / сопровождение по предложению','Следующие шаги'],uk:['Усний переклад онлайн · 60 хв','Особисто без виїзду / супровід за пропозицією','Наступні кроки']};
+ const title=key==='medical'?(interpretingFormats[lang]||interpretingFormats.cs)[index]:(d.formats[category]?.[index]||s.names[lang]);
  const shownAmount=amount===1000?'1 000':String(amount);
  const label=amount===null?d.quote:(prefix+shownAmount+' Kč / '+unit);
  return {key:s.id,category,format:variant,name:s.names[lang]||s.names.cs,
-   title:d.formats[category]?.[index]||s.names[lang],label,amount,exact,mode,notice:d.provisional};
+   title,label,amount,exact,mode,notice:d.provisional};
 }
 w.ImperionAcademyCatalog=Object.freeze({services:services,copies:copies,info:info,find:find});
 })(window);
