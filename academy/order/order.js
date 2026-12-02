@@ -81,7 +81,7 @@ const initial=qs.get('service');service.value=c.find(initial)?initial:'czech';
 const requestedVariant=/^v[1-3]$/.test(qs.get('variant')||'')?qs.get('variant'):'v1';
 function renderVariants(initialValue){
  const sel=c.find(service.value);if(!sel)return;
- const names=c.copies[lang].formats[sel.category]||[];
+ const names=sel.id==='medical'?['v1','v2','v3'].map(v=>c.info(sel.id,v,lang).title):(c.copies[lang].formats[sel.category]||[]);
  variant.replaceChildren();names.forEach((s,i)=>{const o=document.createElement('option');o.value='v'+(i+1);o.textContent=s;variant.append(o)});
  variant.value=initialValue||'v1';renderPrice();
 }
