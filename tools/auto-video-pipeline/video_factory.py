@@ -225,12 +225,32 @@ def ms(sec):
 
 
 def save_captions(clip, dest):
-    # Hook occupies start, spoken captions (if supplied) follow it.
-    times = [{"start": 0, "end": min(2.0, clip["duration"]), "text": clip["hook"]}]
-    times.extend(x for x in clip.get("subtitles", [])
-                 if x["start"] >= 2.1 and x["end"] <= clip["duration"] and x["end"] > x["start"])
-    content = "\n\n".join(f"{i}\n{ms(c['start'])} --> {ms(c['end'])}\n{c['text']}"
-                           for i, c in enumerate(times, 1))
+    """Preserve spoken lines even during the opening hook; no overlapping SRT cues."""
+    length = float(clip["duration"])
+    hook = str(clip["hook"]).strip()
+    hook_end = min(2.0, length)
+    cues = []
+    for c in clip.get("subtitles", []):
+        start, end = max(0.0, float(c["start"])), min(length, float(c["end"]))
+        text = str(c["text"]).strip()
+        if end > start and text:
+            cues.append((start, end, text))
+    bounds = sorted({0.0, hook_end, length, *(t for s, e, _ in cues for t in (s, e))})
+    segments = []
+    for a, b in zip(bounds, bounds[1:]):
+        if b <= a:
+            continue
+        lines = ([hook] if hook and a < hook_end else [])
+        lines += [text for start, end, text in cues if start < b and end > a and text not in lines]
+        value = "\n".join(dict.fromkeys(lines))
+        if not value:
+            continue
+        if segments and segments[-1][2] == value and segments[-1][1] == a:
+            segments[-1] = (segments[-1][0], b, value)
+        else:
+            segments.append((a, b, value))
+    content = "\n\n".join(f"{i}\n{ms(a)} --> {ms(b)}\n{text}"
+                            for i, (a, b, text) in enumerate(segments, 1))
     dest.write_text(content + "\n", encoding="utf-8")
 
 
@@ -256,6 +276,10 @@ def render(plan_path, clearance_path, output_dir):
     clips = plan.get("clips")
     if not isinstance(clips, list) or not 1 <= len(clips) <= 5:
         raise ValueError("Invalid number of clips")
+    if any(not isinstance(clip, dict) for clip in clips):
+        raise ValueError("Invalid clip record")
+    if any(clip.get("subtitle_retranscription_required") for clip in clips):
+        raise ValueError("CAPTIONS_REVIEW_REQUIRED: rebind source-time SRT or explicitly review no speech before render")
     outdir = Path(output_dir).expanduser().resolve() / plan["slug"]
     if outdir.exists() and any(outdir.iterdir()):
         raise FileExistsError("Existing output; no overwrites or duplicate renders")

@@ -3,6 +3,8 @@ import importlib.util
 import json
 from pathlib import Path
 import sys
+import shutil
+import subprocess
 import tempfile
 import unittest
 from unittest import mock
@@ -127,6 +129,76 @@ class EditorAgentTests(unittest.TestCase):
         self.assertFalse(result['style_applied_to_render'])
         handoff = next((self.project / 'out' / 'plans').rglob('editorial_handoff.md'))
         self.assertIn('style.md', handoff.read_text(encoding='utf-8'))
+
+    @unittest.skipUnless(shutil.which('ffmpeg') and shutil.which('ffprobe'), 'FFmpeg/ffprobe required')
+    def test_real_init_plan_revise_render_with_caption_gate(self):
+        editor.init_project(self.project)
+        source = self.project / 'public' / 'synthetic.mp4'
+        subprocess.run(['ffmpeg', '-v', 'error', '-nostdin', '-y',
+                        '-f', 'lavfi', '-i', 'testsrc2=size=320x180:rate=15:duration=6',
+                        '-f', 'lavfi', '-i', 'sine=frequency=440:duration=6',
+                        '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac',
+                        '-shortest', str(source)], check=True, timeout=60)
+        srt = self.project / 'source.srt'
+        srt.write_text('1\n00:00:01,000 --> 00:00:02,300\nEarly source line\n\n'
+                       '2\n00:00:02,300 --> 00:00:04,000\nLater source line\n', encoding='utf-8')
+        original = Path(editor.plan_project(self.project, source, 'Synthetic QA', 'OSVC',
+                           'Internal review only', srt, 1, 4)['plan'])
+        before = original.read_bytes()
+        clearance = self.project / 'clearance.json'
+        clearance.write_text(json.dumps({'source_sha256': editor.video_factory.sha256(source),
+                              'rights_status': 'owned', 'rights_basis': 'Original synthetic FFmpeg test only',
+                              'people_consents_checked': True, 'music_rights_checked': True,
+                              'contains_minors': False}), encoding='utf-8')
+        decisions = self.project / 'decisions.json'
+        decisions.write_text(json.dumps({'decisions': [{'clip': 1, 'action': 'change',
+                             'start': 1, 'duration': 3, 'hook': 'Review hook'}]}), encoding='utf-8')
+        pending = self.project / 'out' / 'pending.json'
+        editor.revise_plan(original, decisions, pending)
+        blocked_out = self.project / 'out' / 'blocked'
+        with self.assertRaisesRegex(ValueError, 'CAPTIONS_REVIEW_REQUIRED'):
+            editor.video_factory.render(pending, clearance, blocked_out)
+        self.assertFalse(blocked_out.exists())
+        revised = self.project / 'out' / 'rebound.json'
+        editor.revise_plan(original, decisions, revised, srt=srt)
+        data = json.loads(revised.read_text(encoding='utf-8'))
+        self.assertEqual(original.read_bytes(), before)
+        self.assertFalse(data['clips'][0]['subtitle_retranscription_required'])
+        self.assertEqual(data['clips'][0]['subtitles'][0]['start'], 0.0)
+        self.assertEqual(data['clips'][0]['subtitle_source_sha256'], editor.video_factory.sha256(srt))
+        out = self.project / 'out' / 'review'
+        result = editor.video_factory.render(revised, clearance, out)
+        qa = json.loads(Path(result['qa']).read_text(encoding='utf-8'))
+        self.assertEqual(result['rendered'], 1)
+        self.assertFalse(qa['published'])
+        self.assertFalse(qa['editorial_approved'])
+        self.assertEqual(qa['status'], 'MEDIA_RENDERED_REVIEW_REQUIRED')
+        mp4 = Path(qa['videos'][0]['file'])
+        self.assertEqual(editor.video_factory.sha256(mp4), qa['videos'][0]['sha256'])
+        captions = (mp4.parent / '01-captions.srt').read_text(encoding='utf-8')
+        self.assertIn('Early source line', captions)
+        self.assertIn('Later source line', captions)
+        self.assertIn('Review hook', captions)
+        self.assertEqual(editor.video_factory.media_probe(mp4)['width'], 1080)
+        self.assertEqual(editor.video_factory.media_probe(mp4)['height'], 1920)
+        subprocess.run(['ffmpeg', '-v', 'error', '-i', str(mp4), '-f', 'null', '-'],
+                       check=True, timeout=60)
+
+    def test_retime_explicit_silent_review_and_invalid_srt(self):
+        path = self.make_plan()
+        decisions = self.project / 'decisions.json'
+        decisions.write_text(json.dumps({'decisions': [{'clip': 1, 'action': 'change', 'start': 1}]}))
+        empty = self.project / 'empty.srt'
+        empty.write_text('')
+        with self.assertRaises(ValueError):
+            editor.revise_plan(path, decisions, self.project / 'invalid.json', srt=empty)
+        with self.assertRaises(ValueError):
+            editor.revise_plan(path, decisions, self.project / 'both.json', srt=empty, no_speech_reviewed=True)
+        output = self.project / 'silent.json'
+        editor.revise_plan(path, decisions, output, no_speech_reviewed=True)
+        clip = json.loads(output.read_text())['clips'][0]
+        self.assertFalse(clip['subtitle_retranscription_required'])
+        self.assertEqual(clip['subtitle_review_basis'], 'OPERATOR_CONFIRMED_NO_SPEECH_REVIEW_REQUIRED')
 
 
 if __name__ == '__main__':

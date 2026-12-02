@@ -104,12 +104,18 @@ def plan_project(project: Path, source: Path, topic: str, entity: str, cta: str,
             'published': False}
 
 
-def revise_plan(plan_path: Path, decisions_path: Path, output_path: Path) -> dict:
+def revise_plan(plan_path: Path, decisions_path: Path, output_path: Path,
+                srt: Path | None = None, no_speech_reviewed: bool = False) -> dict:
     plan_path = plan_path.expanduser().resolve(strict=True)
     decisions_path = decisions_path.expanduser().resolve(strict=True)
     output_path = output_path.expanduser().resolve()
     if output_path.exists():
         raise FileExistsError('Revision output already exists; never overwrite an approved plan')
+    if srt is not None and no_speech_reviewed:
+        raise ValueError('Choose source-time SRT OR explicit reviewed no speech, not both')
+    cues = video_factory.parse_srt(srt) if srt is not None else []
+    if srt is not None and not cues:
+        raise ValueError('Source-time SRT contains no valid captions')
     original_bytes = plan_path.read_bytes()
     plan = json.loads(original_bytes)
     if plan.get('schema') != 'imperion.video_factory.v1':
@@ -157,6 +163,24 @@ def revise_plan(plan_path: Path, decisions_path: Path, output_path: Path) -> dic
         src_duration = float(updated['source_info']['duration'])
         if not (0 <= start and 2 <= duration <= 59 and start + duration <= src_duration + 0.05):
             raise ValueError('Cut outside source or beyond 2..59 sec')
+        if clip.get('subtitle_retranscription_required'):
+            if srt is not None:
+                fresh = []
+                for cue in cues:
+                    a, b = max(start, cue['start']), min(start + duration, cue['end'])
+                    if b > a:
+                        fresh.append({'start': round(a-start, 3), 'end': round(b-start, 3),
+                                      'text': cue['text']})
+                if not fresh:
+                    raise ValueError('CAPTIONS_REVIEW_REQUIRED: SRT has no cues in the retimed clip; review no speech explicitly')
+                clip['subtitles'] = fresh
+                clip['subtitle_retranscription_required'] = False
+                clip['subtitle_review_basis'] = 'SOURCE_TIME_SRT_REBOUND_REVIEW_REQUIRED'
+                clip['subtitle_source_sha256'] = video_factory.sha256(srt)
+            elif no_speech_reviewed:
+                clip['subtitles'] = []
+                clip['subtitle_retranscription_required'] = False
+                clip['subtitle_review_basis'] = 'OPERATOR_CONFIRMED_NO_SPEECH_REVIEW_REQUIRED'
         revised.append(clip)
     if not revised:
         raise ValueError('Cannot remove every clip')
@@ -194,6 +218,9 @@ def main(argv=None):
     revise.add_argument('--plan', required=True)
     revise.add_argument('--decisions', required=True)
     revise.add_argument('--output', required=True)
+    captions = revise.add_mutually_exclusive_group()
+    captions.add_argument('--srt', help='Reviewed original SOURCE-time SRT; rebind on retimed cuts')
+    captions.add_argument('--no-speech-reviewed', action='store_true', help='Explicit operator review: every pending cut has no speech')
     render = commands.add_parser('render', help='Pass independent rights clearance to E09 renderer')
     render.add_argument('--plan', required=True)
     render.add_argument('--clearance', required=True)
@@ -209,7 +236,8 @@ def main(argv=None):
         result = plan_project(Path(a.project), Path(a.source), a.topic, a.entity, a.cta,
                               Path(a.srt) if a.srt else None, a.count, a.length)
     elif a.command == 'revise':
-        result = revise_plan(Path(a.plan), Path(a.decisions), Path(a.output))
+        result = revise_plan(Path(a.plan), Path(a.decisions), Path(a.output),
+                             Path(a.srt) if a.srt else None, a.no_speech_reviewed)
     else:
         result = video_factory.render(a.plan, a.clearance, a.output)
     print(json.dumps(result, ensure_ascii=False, indent=2))
