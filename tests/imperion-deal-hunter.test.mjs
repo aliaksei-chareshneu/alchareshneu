@@ -55,3 +55,57 @@ test('backfill selector is idempotent and never overwrites owner-confirmed dates
   assert.deepEqual(deadlineBackfillCandidates(items,[{source_key:'TED:00000001-2026',deadline_on:'2026-12-20'}]),[]);
   assert.throws(()=>deadlineBackfillCandidates({},prior),/INVALID_BACKFILL_INPUT/);
 });
+
+import {tedJobs,parseTedJob,fitService,publicRequests,parsePublic,normalizePublic,allowedNext} from '../supabase/functions/imperion-deal-hunter/public-api.mjs';
+const date=new Date('2026-12-02T10:00:00Z');
+const uk={id:'114257-2026',ocid:'ocds-h6vhtk-test01',date:'2026-12-01T10:00:00Z',tag:['tender'],buyer:{name:'Example University'},tender:{title:'Independent scientific data quality and Python training',status:'active',mainProcurementCategory:'services',tenderPeriod:{endDate:'2026-12-15T12:00:00Z'},value:{amount:45000,currency:'GBP'}}};
+const fr={idweb:'26-116563',objet:'Formation en analyse de données et intelligence artificielle',nomacheteur:'Université Exemple',dateparution:'2026-12-01',datelimitereponse:'2026-12-15T12:00:00+00:00',nature_libelle:'Avis de marché',type_marche_facette:['Services']};
+test('TED expands from 3 Czech queries to 9 bounded jobs including EU page two',()=>{
+ const jobs=tedJobs();
+ assert.equal(jobs.length,9);assert.equal(jobs.filter(x=>x.local).length,3);assert.equal(jobs.filter(x=>!x.local&&x.payload.page===2).length,3);
+ assert.ok(jobs.filter(x=>!x.local).every(x=>!x.payload.query.includes('buyer-country=CZE')&&x.payload.limit===40));
+ assert.ok(jobs.filter(x=>x.local).every(x=>x.payload.limit===20));
+});
+test('European TED actual subject matters; no generic translated category inflation',()=>{
+ const job=tedJobs().find(x=>!x.local&&x.group==='IT');
+ const tender={...example,'deadline-receipt-tender-date-lot':['2026-12-15']};
+ const body={notices:[{...tender,'notice-title':{ces:'Francie – IT služby – Dodávka serverů'}},{...tender,'publication-number':'760876-2026','notice-title':{eng:'France – IT services – Scientific data analysis and Python training'}}]};
+ const result=parseTedJob(body,job,date);assert.equal(result.received,2);assert.equal(result.items.length,1);assert.equal(result.items[0].source_key,'TED:760876-2026');
+ assert.equal(fitService('Computer equipment'),0);assert.equal(fitService('Microsoft licenses'),0);assert.equal(fitService('Analyse de données'),75);
+ assert.throws(()=>parseTedJob({timedOut:true,notices:[]},job,date));
+});
+test('fixed source URLs and bounded query dates; safe FTS cursor only',()=>{
+ const req=publicRequests(date);assert.equal(req.length,3);assert.match(req[2].url,/boamp-datadila\.opendatasoft\.com/);
+ assert.equal(allowedNext('https://evil.example/api/1.0/ocdsReleasePackages?cursor=a','UK_FTS'),null);
+ assert.equal(allowedNext('https://www.find-tender.service.gov.uk/Notice/123','UK_FTS'),null);
+ assert.equal(allowedNext('https://www.find-tender.service.gov.uk/api/1.0/ocdsReleasePackages?cursor=a','UK_CF'),null);
+ assert.ok(allowedNext('https://www.find-tender.service.gov.uk/api/1.0/ocdsReleasePackages?cursor=a','UK_FTS'));
+});
+test('national notices use existing WEB_PUBLIC staging, no budget inference or auto-qualification',async()=>{
+ const x=await normalizePublic('UK_FTS',uk,date);
+ assert.match(x.source_key,/^WEB:[a-f0-9]{64}$/);assert.equal(x.source,'WEB_PUBLIC');assert.equal(x.publication_number,null);
+ assert.equal(x.status,'REVIEW_UNCOSTED');assert.equal(x.deadline_on,'2026-12-15');assert.equal(x.notice_value_raw,'45000');
+ assert.equal(x.notice_currency,'GBP');assert.equal(x.owner_quote_czk,undefined);assert.equal(x.web_source_host,'www.find-tender.service.gov.uk');
+ assert.equal(x.source_url,'https://www.find-tender.service.gov.uk/Notice/114257-2026');
+ assert.match(x.web_research.attribution,/Open Government Licence/);assert.match(x.evidence_classification,/UNVERIFIED/);
+ assert.equal((await parsePublic({releases:[uk,uk]},'UK_FTS',date)).items.length,1);
+});
+test('Contracts Finder amendment versions deduplicate at original official notice ID',async()=>{
+ const id='3a7e224e-6913-40a9-9652-244e216b5f4f';
+ const p=await parsePublic({releases:[{...uk,id:id+'-100'},{...uk,id:id+'-101',tag:['tenderAmendment']}]},'UK_CF',date);
+ assert.equal(p.received,2);assert.equal(p.items.length,1);assert.equal(p.items[0].source_url,'https://www.contractsfinder.service.gov.uk/Notice/'+id);
+});
+test('BOAMP official record and publisher attribution; reject award, goods, expiry, malformed URL ID',async()=>{
+ const x=await normalizePublic('FR_BOAMP',fr,date);assert.equal(x.deadline_on,'2026-12-15');assert.equal(x.web_research.provider,'FR_BOAMP');assert.match(x.web_research.attribution,/DILA/);
+ assert.equal(await normalizePublic('FR_BOAMP',{...fr,nature_libelle:'Résultat de marché'},date),null);
+ assert.equal(await normalizePublic('FR_BOAMP',{...fr,type_marche_facette:['Fournitures']},date),null);
+ assert.equal(await normalizePublic('FR_BOAMP',{...fr,datelimitereponse:'2026-12-02T08:00:00Z'},date),null);
+ assert.equal(await normalizePublic('FR_BOAMP',{...fr,idweb:'../../private'},date),null);
+});
+test('fail closed for wrong stage, missing deadline, personal contact and malformed national response',async()=>{
+ assert.equal(await normalizePublic('UK_FTS',{...uk,tag:['award']},date),null);
+ assert.equal(await normalizePublic('UK_FTS',{...uk,buyer:{name:'person@example.org'}},date),null);
+ assert.equal(await normalizePublic('UK_FTS',{...uk,tender:{...uk.tender,tenderPeriod:{}}},date),null);
+ assert.equal(await normalizePublic('UK_FTS',{...uk,tender:{...uk.tender,mainProcurementCategory:'goods'}},date),null);
+ await assert.rejects(parsePublic({releases:'invalid'},'UK_FTS',date));
+});
