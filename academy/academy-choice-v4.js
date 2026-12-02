@@ -90,6 +90,7 @@
    options.forEach(function(title,i){
      var spec=sv[0]==='fencing'||sv[0]==='archery'?d.safe:sv[0]==='legal'||sv[0]==='medical'?d.legal:'';
      var product=window.ImperionAcademyCatalog&&window.ImperionAcademyCatalog.info(sv[0],'v'+(i+1),lang);
+     if(sv[0]==='medical'&&product)title=product.title;
      var price=product&&product.label||({cs:'Cena dle nabídky',en:'Quoted price',ru:'Цена по запросу',uk:'Ціна за пропозицією'})[lang];
      var destination='order/?lang='+encodeURIComponent(lang)+'&service='+encodeURIComponent(sv[0])+'&variant=v'+(i+1);
      var orderText=({cs:'Objednat →',en:'Order →',ru:'Заказать →',uk:'Замовити →'})[lang];
