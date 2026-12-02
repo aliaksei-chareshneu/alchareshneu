@@ -26,9 +26,9 @@ TIMESTAMP = re.compile(r"(\d{2}):(\d{2}):(\d{2})[,.](\d{3})")
 SCENE_TIME = re.compile(r"pts_time:([\d.]+)")
 
 
-def call(cmd, timeout=180, check=True):
+def call(cmd, timeout=180, check=True, cwd=None):
     return subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                          timeout=timeout, check=check)
+                          timeout=timeout, check=check, cwd=cwd)
 
 
 def sha256(path):
@@ -293,7 +293,10 @@ def render(plan_path, clearance_path, output_dir):
         video_path = outdir / f"{i:02}-{plan['slug']}.mp4"
         save_captions(clip, subtitle_path)
         # FFmpeg filter: letterbox preserves full combat movement; captions safe-area bottom.
-        escaped = str(subtitle_path).replace("\\", "\\\\").replace(":", "\\:").replace("'", "\\'").replace(",", "\\,")
+        # Use the known, ASCII-only filename from the render directory. Passing a
+        # Windows drive letter or arbitrary parent path through a filtergraph
+        # adds another escaping layer and can break libass subtitle loading.
+        escaped = subtitle_path.name
         vf = ("scale=1080:1920:force_original_aspect_ratio=decrease,"
               "pad=1080:1920:(ow-iw)/2:(oh-ih)/2,setsar=1,"
               f"subtitles='{escaped}':force_style='FontSize=20,Outline=2,Shadow=1,Alignment=2,MarginV=190'")
@@ -302,7 +305,7 @@ def render(plan_path, clearance_path, output_dir):
                "-map", "0:v:0", "-map", "0:a:0?", "-vf", vf,
                "-c:v", "libx264", "-preset", "veryfast", "-crf", "25", "-pix_fmt", "yuv420p",
                "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", str(video_path)]
-        call(cmd, timeout=600)
+        call(cmd, timeout=600, cwd=outdir)
         info = media_probe(video_path)
         if info["width"] != 1080 or info["height"] != 1920 or abs(info["duration"] - length) > 0.5:
             raise RuntimeError("Rendered video failed resolution/duration QA")

@@ -55,8 +55,17 @@ class EditorAgentTests(unittest.TestCase):
         outside.write_bytes(b'unapproved outside video')
         with self.assertRaisesRegex(ValueError, 'inside project/public'):
             editor.assert_source_in_project(outside, self.project)
+    def test_source_symlink_escape_blocks(self):
+        editor.init_project(self.project)
+        outside = Path(self.temp.name) / 'outside.mp4'
+        outside.write_bytes(b'unapproved outside video')
         symlink = self.project / 'public' / 'escape.mp4'
-        symlink.symlink_to(outside)
+        try:
+            symlink.symlink_to(outside)
+        except OSError as exc:
+            if sys.platform == 'win32' and getattr(exc, 'winerror', None) == 1314:
+                self.skipTest('Windows account lacks symbolic-link creation privilege; direct outside-path test is independent')
+            raise
         with self.assertRaisesRegex(ValueError, 'inside project/public'):
             editor.assert_source_in_project(symlink, self.project)
 
@@ -166,7 +175,9 @@ class EditorAgentTests(unittest.TestCase):
         self.assertFalse(data['clips'][0]['subtitle_retranscription_required'])
         self.assertEqual(data['clips'][0]['subtitles'][0]['start'], 0.0)
         self.assertEqual(data['clips'][0]['subtitle_source_sha256'], editor.video_factory.sha256(srt))
-        out = self.project / 'out' / 'review'
+        # Windows drive letters, spaces, and apostrophes in parent paths must
+        # not be embedded inside the FFmpeg subtitle filtergraph.
+        out = self.project / 'out' / "review's space"
         result = editor.video_factory.render(revised, clearance, out)
         qa = json.loads(Path(result['qa']).read_text(encoding='utf-8'))
         self.assertEqual(result['rendered'], 1)
