@@ -70,6 +70,120 @@ function spValidate_(e,j){
  * Key/approval must be installed by the account owner in Script Properties.
  * No per-job scope, quota readback or current media rights => no provider call.
  */
+/* Exact, versioned Telegram release payload; no provider call here. */
+function spTelegramReleasePayload_(e,j,accountId){
+ if(e.Status!=='Active'||e.Category==='Corporate'||!e.Event_ID||
+    String(j.Event_ID||'')!==String(e.Event_ID)||
+    ['Brnowalkers','Družina Moravy'].indexOf(e.Community)<0)
+   throw Error('TELEGRAM_RELEASE_SOURCE_MISMATCH');
+ var route=String(getChannelId(e.Community)||''),id=String(accountId||'');
+ if(!/^@[A-Za-z0-9_]{5,32}$/.test(route)||!/^-100[0-9]{5,16}$/.test(id))
+   throw Error('TELEGRAM_STABLE_CHANNEL_ID_REQUIRED');
+ var text=escapeHtml(String(j.Caption||''));
+ if(!text.trim()||text.length>3900)throw Error('TELEGRAM_RELEASE_TEXT_INVALID');
+ var hash=spTextReleaseDigest_(e,j,'telegram-text-v1',route,id,text,'HTML');
+ return {route:route,account_id:id,text:text,sha256:hash};
+}
+
+/* Same canonical field ordering as Telegram, with a different versioned effect. */
+function spTextReleaseDigest_(e,j,schema,route,id,text,mode){
+ function v(x){return x instanceof Date?x.toISOString():String(x==null?'':x);}
+ var fields=[['schema',schema],['job',v(j.Job_ID)],['event',v(j.Event_ID)],
+   ['entity',v(j.Entity)],['channel',v(j.Channel)],['route',route],['account',id],
+   ['text',text],['parse_mode',mode],['scheduled_at',v(j.Scheduled_At)],
+   ['grant_funded',v(j.Grant_Funded)],['grant_text',v(j.Grant_Text)],
+   ['duplicate_checked',v(j.Duplicate_Checked)],['rights',v(j.Rights_OK)],
+   ['media_url',v(j.Media_URL)],['video_id',v(j.Video_Drive_ID)],
+   ['source_community',v(e.Community)],['source_status',v(e.Status)],
+   ['source_category',v(e.Category)],['source_title',v(e.Title)],
+   ['source_description',v(e.Description)],['source_start',v(e.Start_DateTime)],
+   ['source_location',v(e.Location_Address)],['source_location_name',v(e.Location_Name)],
+   ['source_price',v(e.Price_CZK)],['source_cta',v(e.Tally_Form_URL)]];
+ var hash=Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,
+   JSON.stringify(fields),Utilities.Charset.UTF_8).map(function(b){
+     return ('0'+(b&255).toString(16)).slice(-2);
+   }).join('');
+ return hash;
+}
+function spFacebookReleasePayload_(e,j,accountId){
+ if(e.Status!=='Active'||e.Category==='Corporate'||!e.Event_ID||
+    String(j.Event_ID||'')!==String(e.Event_ID)||
+    ['Brnowalkers','Družina Moravy'].indexOf(e.Community)<0||
+    j.Channel!=='facebook_page')
+   throw Error('FACEBOOK_RELEASE_SOURCE_MISMATCH');
+ var id=String(accountId||''),route=getFacebookRoute(e.Community);
+ var key=e.Community==='Družina Moravy'?'DRUZINA':'BRNOWALKERS';
+ if(!/^[0-9]{5,24}$/.test(id)||!route||route.key!==key||
+    String(route.pageId||'')!==id)
+   throw Error('FACEBOOK_STABLE_PAGE_ID_MISMATCH');
+ if(j.Media_URL||j.Video_Drive_ID)throw Error('FACEBOOK_TEXT_ONLY_EFFECT_REQUIRED');
+ var text=String(j.Caption||'');
+ if(!text.trim()||text.length>60000)throw Error('FACEBOOK_RELEASE_TEXT_INVALID');
+ return {route:id,account_id:id,text:text,
+   sha256:spTextReleaseDigest_(e,j,'facebook-page-text-v1',id,id,text,'PLAIN')};
+}
+
+
+/* Media approvals bind bytes and the actual effect, not merely a mutable Drive ID or URL. */
+function spMediaReleasePayload_(e,j,accountId,mediaHash,mime){
+ var id=String(accountId||''),sha=String(mediaHash||''),type=String(mime||'');
+ var key=e.Community==='Družina Moravy'?'DRUZINA':
+   e.Community==='Brnowalkers'?'BRNOWALKERS':e.Community==='OSVC'?'OSVC':'';
+ if(!key||e.Status!=='Active'||e.Category==='Corporate'||!e.Event_ID||
+    String(j.Event_ID||'')!==String(e.Event_ID))
+   throw Error('MEDIA_RELEASE_SOURCE_MISMATCH');
+ if(!/^[a-f0-9]{64}$/.test(sha))throw Error('MEDIA_SHA256_REQUIRED');
+ var channel=j.Channel,route=id,metadata='',url='',schema='';
+ if(channel==='instagram'){
+   if(key==='OSVC'||!/^[0-9]{5,24}$/.test(id))
+     throw Error('INSTAGRAM_STABLE_ACCOUNT_REQUIRED');
+   url=String(j.Media_URL||'');
+   // Only a pinned public source in the existing repository. No arbitrary URL fetch,
+   // moving branches, Pages URLs, redirects, query strings, or Drive public links.
+   if(!/^https:\/\/raw\.githubusercontent\.com\/aliaksei-chareshneu\/alchareshneu\/[a-f0-9]{40}\/images\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_-][A-Za-z0-9_.-]*\.jpe?g$/i.test(url))
+     throw Error('INSTAGRAM_IMMUTABLE_IMAGE_URL_REQUIRED');
+   if(type!=='image/jpeg'||j.Video_Drive_ID)
+     throw Error('INSTAGRAM_JPEG_IMAGE_EFFECT_REQUIRED');
+   var caption=String(j.Caption||'');
+   if(!caption.trim()||caption.length>2200)throw Error('INSTAGRAM_CAPTION_INVALID');
+   metadata=JSON.stringify({image_url:url,caption:caption});
+   schema='instagram-pinned-jpeg-v1';
+ }else if(channel==='youtube'){
+   if(!/^UC[a-zA-Z0-9_-]{22}$/.test(id)||
+      !/^[A-Za-z0-9_-]{10,200}$/.test(String(j.Video_Drive_ID||'')))
+     throw Error('YOUTUBE_STABLE_CHANNEL_OR_VIDEO_REQUIRED');
+   if(!/^video\/[A-Za-z0-9.+-]{1,60}$/.test(type))
+     throw Error('YOUTUBE_VIDEO_MIME_REQUIRED');
+   if(['private','unlisted','public'].indexOf(j.Visibility)<0||
+      ['YES','NO'].indexOf(String(j.Made_For_Kids||'').toUpperCase())<0)
+     throw Error('YOUTUBE_EXACT_PRIVACY_AND_CHILD_SETTING_REQUIRED');
+   if(!String(e.Title||'').trim()||!String(j.Caption||'').trim())
+     throw Error('YOUTUBE_TITLE_OR_DESCRIPTION_MISSING');
+   metadata=JSON.stringify({
+    snippet:{title:String(e.Title).slice(0,100),description:String(j.Caption).slice(0,4800),categoryId:'22'},
+    status:{privacyStatus:String(j.Visibility),selfDeclaredMadeForKids:String(j.Made_For_Kids).toUpperCase()==='YES'}
+   });
+   schema='youtube-exact-video-v1';
+ }else throw Error('UNSUPPORTED_MEDIA_EFFECT');
+ var binding=JSON.stringify([metadata,sha,type]);
+ return {account_id:id,route:route,brand:key,media_sha256:sha,media_mime_type:type,
+  media_url:url,metadata_json:metadata,video_id:String(j.Video_Drive_ID||''),
+  sha256:spTextReleaseDigest_(e,j,schema,route,id,binding,'MEDIA')};
+}
+function spBytesDigest_(bytes){
+ return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,bytes).map(function(b){
+   return ('0'+(b&255).toString(16)).slice(-2);
+ }).join('');
+}
+function spAssertMediaReleaseUnchanged_(event,job,release){
+ var checked=spReleaseGate_(event,job);
+ if(!checked||!release||!release.sha256||checked.sha256!==release.sha256||
+    checked.account_id!==release.account_id||checked.media_sha256!==release.media_sha256||
+    checked.media_mime_type!==release.media_mime_type||checked.metadata_json!==release.metadata_json)
+   throw Error('MEDIA_RELEASE_CHANGED_BEFORE_EFFECT');
+ return checked;
+}
+
 function spReleaseGate_(e,j){
  var props;
  try{props=PropertiesService.getScriptProperties();}
@@ -131,6 +245,37 @@ function spReleaseGate_(e,j){
      g.pending_requests!==0)
      throw Error('SAFETY_CAPACITY_UNVERIFIED_OR_FULL');
  }
+ if(j.Channel==='telegram'){
+   var payload=spTelegramReleasePayload_(e,j,g.account_id);
+   if(g.telegram_route!==payload.route||
+      !/^[a-f0-9]{64}$/.test(String(g.payload_sha256||''))||
+      g.payload_sha256!==payload.sha256)
+     throw Error('TELEGRAM_EXACT_PAYLOAD_GO_MISMATCH');
+   return payload;
+ }
+ if(j.Channel==='facebook_page'){
+   if(g.facebook_effect!=='PAGE_FEED_TEXT_ONLY'||g.facebook_first_comment_required!==false)
+     throw Error('FACEBOOK_UNSUPPORTED_OR_UNAPPROVED_EFFECT');
+   var fb=spFacebookReleasePayload_(e,j,g.account_id);
+   if(/https?:\/\//i.test(fb.text)&&g.facebook_link_in_body_allowed!==true)
+     throw Error('FACEBOOK_BODY_LINK_NOT_APPROVED');
+   if(!/^[a-f0-9]{64}$/.test(String(g.payload_sha256||''))||g.payload_sha256!==fb.sha256)
+     throw Error('FACEBOOK_EXACT_PAYLOAD_GO_MISMATCH');
+   return fb;
+ }
+ if(j.Channel==='instagram'||j.Channel==='youtube'){
+   if(j.Channel==='instagram'&&g.instagram_effect!=='CREATE_AND_PUBLISH_IMAGE')
+     throw Error('INSTAGRAM_UNAPPROVED_MEDIA_EFFECT');
+   if(j.Channel==='youtube'&&g.youtube_effect!=='VIDEO_INSERT')
+     throw Error('YOUTUBE_UNAPPROVED_MEDIA_EFFECT');
+   var media=spMediaReleasePayload_(e,j,g.account_id,g.media_sha256,g.media_mime_type);
+   var key=(j.Channel==='instagram'?'SOCIAL_IG_USER_ID_':'SOCIAL_YOUTUBE_CHANNEL_ID_')+media.brand;
+   if(props.getProperty(key)!==media.account_id)
+     throw Error('MEDIA_ROUTE_ACCOUNT_MISMATCH');
+   if(!/^[a-f0-9]{64}$/.test(String(g.payload_sha256||''))||g.payload_sha256!==media.sha256)
+     throw Error('MEDIA_EXACT_PAYLOAD_GO_MISMATCH');
+   return media;
+ }
  return true;
 }
 
@@ -184,13 +329,19 @@ function spRunDue(){
  var l=LockService.getDocumentLock()||LockService.getScriptLock();if(!l.tryLock(1000))return;
  try{
   var s=spJobs_(),m=spMap_(s);
-  var jobs=spItems_(s).filter(function(j){
+  var all=spItems_(s),counts=Object.create(null);
+  all.forEach(function(j){var key=String(j.Job_ID||'');counts[key]=(counts[key]||0)+1;});
+  var jobs=all.filter(function(j){
    if(j.Status!=='APPROVED'||SP_AUTO.indexOf(j.Channel)<0)return false;
    var v=j.Scheduled_At instanceof Date?j.Scheduled_At.getTime():new Date(String(j.Scheduled_At)).getTime();
    return !isNaN(v)&&v<=Date.now();
   }).slice(0,6);
   jobs.forEach(function(j){
    try{
+    if(counts[String(j.Job_ID||'')]!==1||!String(j.Job_ID||''))
+      throw Error('DUPLICATE_OR_MISSING_PUBLISH_JOB_ID');
+    if(j.Attempted_At||j.Post_ID||j.Post_URL)
+      throw Error('PRIOR_ATTEMPT_OR_RECEIPT_RECONCILE_BEFORE_RETRY');
     var e=spSource_(j);spValidate_(e,j);
     spReleaseGate_(e,j); // always verify owner-private scope BEFORE claiming a send
     s.getRange(j.row,m.Status).setValue('CLAIMED');
