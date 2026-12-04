@@ -70,7 +70,7 @@ test('mixed paid HEMA controllers must be submitted separately; no payee shown i
  await page.locator('#submit').click();
  await expect(page.locator('#result')).toBeVisible();
  await expect(page.locator('#result')).toHaveClass(/error/);
- await expect(page.locator('#result')).toContainText('choose one date at a time');
+ await expect(page.locator('#result')).toContainText(/choose one.*(?:attach|PDF)/i);
  expect(posted).toHaveLength(0);
 });
 const eightDates=Array.from({length:8},(_,i)=>{
