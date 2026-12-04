@@ -214,7 +214,7 @@ test('One-screen already-paid PDF creates one RSVP in a single multipart request
  await expect(page.locator('#result')).not.toContainText('bank verified');
 });
 
-test('Paid training cannot submit without a file, without OSVČ consent or with an invalid file',async({page})=>{
+test('One-screen already-paid flow cannot submit without a file, without OSVČ consent or with an invalid file',async({page})=>{
  const requests=await mockApi(page,mockEvent());
  await fillPaidTraining(page);
  await page.locator('#osvcHemaSellerConsent').check();
@@ -233,7 +233,7 @@ test('Paid training cannot submit without a file, without OSVČ consent or with 
  expect(requests).toHaveLength(0);
 });
 
-test('Duplicate payment PDF response never retries or reports success',async({page})=>{
+test('One-screen already-paid flow: duplicate payment PDF response never retries or reports success',async({page})=>{
  await mockApi(page,mockEvent());
  let requests=0;
  await page.route('**/functions/v1/imperion-register',async route=>{
