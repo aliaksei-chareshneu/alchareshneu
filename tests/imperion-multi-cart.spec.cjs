@@ -36,12 +36,14 @@ for(const lang of ['cs','en','ru','uk']){
    await page.goto(path+'?event=PUB-HEMA-MULTI-A');
    await expect(page.locator('#imperionMultiCart')).toBeVisible();
    await expect(page.locator('#imperionMultiCart .cart-item')).toHaveCount(1);
+   await expect(page.locator('#paymentProof')).toHaveAttribute('required','');
    await pick(page,'Mock Second Training');
    await expect(page.locator('#imperionMultiCart .cart-item')).toHaveCount(2);
    await expect(page.locator('#imperionMultiCart .cart-totals')).toContainText('480');
    await page.locator('#imperionMultiCart .cart-item').first().locator('button').click();
    await expect(page.locator('#imperionMultiCart .cart-item')).toHaveCount(1);
    await expect(page.locator('#eventId')).toHaveValue('PUB-HEMA-MULTI-B');
+   await expect(page.locator('#paymentProof')).toHaveAttribute('required','');
    await pick(page,'Mock First Training');
    await expect(page.locator('#imperionMultiCart .cart-item')).toHaveCount(2);
    await page.locator('#firstName').fill('Test');await page.locator('#lastName').fill('Example');
