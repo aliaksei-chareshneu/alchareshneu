@@ -156,7 +156,7 @@ function publicTrainingQuote(e:TrainingEvent){
     tiers:(['STANDARD','SENIOR','STARTER4'] as TrainingTier[]).map(t=>{
       const price=trainingQuote(e,t)!;
       return {tier:t,baseCzk:price.baseCzk,surchargeCzk:price.surchargeCzk,totalCzk:price.totalCzk};
-    }),starterUpgradeAfterPaidAttendedFirstCzk:560,proofRequired:false,
+    }),starterUpgradeAfterPaidAttendedFirstCzk:560,proofRequired:true,
     requiresPersonalConfirmation:true};
 }
 async function readSmallMultipart(req:Request,contentType:string){
@@ -204,7 +204,7 @@ function publicOsVcQuote(e:any){
       surchargeCzk:tierQuote.surchargeCzk,totalCzk:tierQuote.totalCzk};
   }):[{tier:'STANDARD',baseCzk:q.baseCzk,surchargeCzk:0,totalCzk:q.totalCzk}];
   return {kind:'OSVC_EVENT',status:q.status,late48h:q.late48h,
-    sessionPaymentOpen:q.sessionPaymentOpen,tiers,proofRequired:false,
+    sessionPaymentOpen:q.sessionPaymentOpen,tiers,proofRequired:hema,
     requiresPersonalConfirmation:!hema,personalSellerConsentRequired:hema};
 }
 function generateVariableSymbol(){
@@ -418,6 +418,7 @@ Deno.serve(async (req:Request):Promise<Response>=>{
   const training=trainingQuote(event);
   const osvc=osvcQuote(event);
   const payment=training||osvc,isOsVc=!!osvc;
+  const paidHema=event.category==='HEMA Training'&&event.community==='Družina Moravy'&&Number(event.price_czk)>0;
   const isOsVcHema=isOsVc&&event.category==='HEMA Training'&&event.community==='Družina Moravy';
   if(payment&&Date.now()>=Date.parse(event.begins_at))
     return reply({error:'event_not_available'},409,origin);
@@ -429,12 +430,62 @@ Deno.serve(async (req:Request):Promise<Response>=>{
   }
   const resumeToken=String(body.paymentResumeToken||'').trim();
   const action=String(body.action||'submit');
-  if(!['submit','quote','manual_proof'].includes(action))return reply({error:'invalid_request'},400,origin);
+  if(!['submit','quote','manual_proof','new_hema_proof'].includes(action))return reply({error:'invalid_request'},400,origin);
   if(resumeToken&&!/^[A-Za-z0-9_-]{43}$/.test(resumeToken))
     return reply({error:'invalid_payment_code'},400,origin);
   if((action==='quote'||action==='manual_proof')&&!resumeToken)
     return reply({error:'payment_code_required'},400,origin);
   if(action==='manual_proof'&&!proof)return reply({error:'payment_pdf_required'},400,origin);
+  // Paid HEMA: private PDF must exist before any new participation RSVP.
+  if(paidHema&&!resumeToken&&v.rsvp!=='NO'&&action!=='new_hema_proof')
+    return reply({error:'payment_pdf_required'},400,origin);
+  if(action==='new_hema_proof'){
+    if(!paidHema||resumeToken||v.rsvp!=='YES')return reply({error:'invalid_request'},400,origin);
+    if(!proof)return reply({error:'payment_pdf_required'},400,origin);
+    if(body.osvcSellerConsent!==true||body.proofRecipient!=='OSVC')
+      return reply({error:'personal_seller_consent_required'},409,origin);
+    if(!['STANDARD','SENIOR','STARTER4'].includes(String(body.trainingTier||'STANDARD')))
+      return reply({error:'invalid_training_tier'},400,origin);
+    let bytes:Uint8Array,hash:string;
+    try{const parsed=await pdfInfo(proof);bytes=parsed.bytes;hash=parsed.hash;
+      if(!/%%EOF\s*$/.test(new TextDecoder().decode(bytes.slice(-2048))))throw Error('invalid_pdf');
+    }catch{return reply({error:'invalid_payment_pdf'},400,origin);}
+    const existing=await api.from('imperion_rsvp_submissions').select('id')
+      .eq('event_id',v.eventId).eq('email',v.email).eq('first_name',v.first).eq('last_name',v.last).limit(1);
+    if(existing.error)return reply({error:'temporarily_unavailable'},503,origin);
+    if(existing.data?.length)return reply({error:'already_registered_use_existing_code'},409,origin);
+    const reused=await api.from('imperion_rsvp_submissions').select('id').eq('payment_pdf_sha256',hash).limit(1);
+    if(reused.error)return reply({error:'temporarily_unavailable'},503,origin);
+    if(reused.data?.length)return reply({error:'duplicate_payment_pdf'},409,origin);
+    const expires=new Date(Date.parse(event.ends_at)+90*86400000).toISOString();
+    const pdfPath=expires.slice(0,10)+'/'+crypto.randomUUID()+'.pdf';
+    const uploaded=await api.storage.from(OSVC_PROOF_BUCKET).upload(pdfPath,bytes,{
+      contentType:'application/pdf',upsert:false,cacheControl:'0'});
+    if(uploaded.error)return reply({error:'proof_storage_unavailable'},503,origin);
+    const now=new Date().toISOString();
+    // An existing transfer is evidence only; never authorize payment or a seat.
+    const saved=await api.from('imperion_rsvp_submissions').insert({
+      event_id:v.eventId,first_name:v.first,last_name:v.last,email:v.email,phone:v.phone,
+      age_group:v.age,guardian_name:v.guardianName,guardian_phone:v.guardianPhone,
+      rsvp_status:'YES',safety_acknowledged:true,safety_version:'2026-10-25-v1',
+      photo_choice:v.photo,marketing_requested:false,data_controller:'Aliaksei Chareshneu (OSVČ)',
+      osvc_personal_consent_at:now,language:v.locale,retention_until:expires,
+      discovery_source:v.discovery,utm_source:v.utmSource,utm_medium:v.utmMedium,utm_campaign:v.utmCampaign,
+      training_requested_tier:String(body.trainingTier||'STANDARD'),
+      payment_pdf_path:pdfPath,payment_pdf_sha256:hash,payment_evidence_status:'PROOF_RECEIVED',
+      payment_pdf_review_status:'NEEDS_MANUAL_REVIEW',
+      payment_pdf_review_flags:['NO_APPROVED_PAYMENT_QUOTE','RECIPIENT_SELF_REPORTED_OSVC',
+        body.firstEverTraining===true?'FIRST_VISIT_CLAIM_UNVERIFIED':'FIRST_VISIT_NOT_DECLARED'],
+      payment_evidence_received_at:now,payment_bank_check_after:null
+    }).select('id').single();
+    if(saved.error||!saved.data?.id){
+      await api.storage.from(OSVC_PROOF_BUCKET).remove([pdfPath]);
+      return reply({error:saved.error?.code==='23505'?'duplicate_registration_or_payment_pdf':'proof_storage_unavailable'},saved.error?.code==='23505'?409:503,origin);
+    }
+    return reply({ok:true,status:'RECEIVED',confirmed:false,reference:saved.data.id,
+      paymentEvidenceStatus:'PROOF_RECEIVED',pdfReviewStatus:'NEEDS_MANUAL_REVIEW',bankVerified:false,
+      message:'PDF received for manual review. No bank or place confirmation.'},200,origin);
+  }
   if(proof&&(!resumeToken||!payment))return reply({error:'payment_not_open'},400,origin);
   const expiry=new Date(new Date(event.ends_at).getTime()+90*86400000);
   let receiptId:string|null=null,issuedToken:string|null=null;

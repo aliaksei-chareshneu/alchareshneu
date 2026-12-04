@@ -54,7 +54,7 @@ test('public catalogue cannot expose banking details or present approved seat',(
  assert.equal(q.tiers.length,3);
  assert.deepEqual(q.tiers.map(x=>x.baseCzk),[240,120,800]);
  assert.equal(q.requiresPersonalConfirmation,true);
- assert.equal(q.proofRequired,false);
+ assert.equal(q.proofRequired,true);
  assert.equal(q.sessionPaymentOpen,false);
  assert.equal(q.status,'AWAITING_ORGANIZER_GO');
  assert.ok(!JSON.stringify(q).includes('verified-bank-placeholder'));
@@ -171,3 +171,5 @@ test('already-transferred PDF is private, manually reviewed, and excluded from b
   assert.ok(html.includes('uploadManualProof('),path);
  }
 });
+
+test('new paid HEMA PDF first, no bank or seat confirmation',()=>{const a=edge.indexOf("if(action==='new_hema_proof')"),b=edge.indexOf("if(proof&&(!resumeToken||!payment))",a),s=edge.slice(a,b);assert.ok(s.includes("payment_pdf_required"));assert.ok(s.indexOf(".upload(pdfPath,bytes")<s.indexOf(".insert({"));assert.ok(s.includes("bankVerified:false")&&s.includes("FIRST_VISIT_CLAIM_UNVERIFIED"));assert.ok(ui.includes("action:'new_hema_proof'")&&ui.includes("proof.required=good||(strictNew&&isGoing)"));});

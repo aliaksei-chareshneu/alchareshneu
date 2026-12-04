@@ -196,7 +196,7 @@ a{color:var(--mint)}button,input,select{font:inherit}button{cursor:pointer}.skip
 <script src="../event-calendar.js?v=20261123ux2"></script>
 <script src="../calendar-standalone.js"></script>
 <script src="../vendor/qrcode.min.js"></script>
-<script src="../training-payment.js?v=20261123pdf8"></script>
+<script src="../training-payment.js?v=20261204pdf10"></script>
 <script>
 'use strict';
 const ENDPOINT='https://cmrknyhnnehyjpreehcf.supabase.co/functions/v1/imperion-register';
@@ -351,6 +351,13 @@ function showEvent(){
   $('submit').textContent=paid.button;
  }else if(!submitting){$('submit').textContent=t('send');}
 
+ 
+ if(mode==='FORM' && e.category==='HEMA Training' && e.community==='Družina Moravy' && Number(e.price_czk)>0){
+  const steps=document.createElement('ol');steps.className='catalog-summary';
+  const guide={"cs":["1. Vyberte termín. Pokud nemáte sjednané platební podmínky, kontaktujte pořadatele; neposílejte platbu naslepo.","2. Přiložte bankovní PDF, včetně původního potvrzení u již zaplaceného balíčku. Balíček neplaťte znovu.","3. Odešlete žádost. Přijetí PDF není potvrzení připsání peněz ani místa."],"en":["1. Pick a date. If payment terms are not agreed, contact the organiser; do not make an unsolicited transfer.","2. Attach the bank PDF. For an already paid pass, use the original proof; do not pay twice.","3. Submit the request. A received PDF does not confirm payment settlement or your place."],"ru":["1. Выберите дату. Если условия оплаты не согласованы, свяжитесь с организатором; не переводите деньги наугад.","2. Приложите банковский PDF. Для оплаченного абонемента приложите исходный PDF; не платите повторно.","3. Отправьте заявку. Полученный PDF не означает зачисление денег или подтверждение места."],"uk":["1. Виберіть дату. Якщо умови оплати не погоджені, зверніться до організатора; не переказуйте кошти без узгодження.","2. Додайте банківський PDF. Для оплаченого абонемента додайте попередній PDF; не сплачуйте повторно.","3. Надішліть заявку. Отриманий PDF не є підтвердженням зарахування коштів чи місця."]};
+  (guide[lang]||guide.cs).forEach(line=>{const item=document.createElement('li');item.textContent=line.replace(/^\d\. /,'');steps.append(item)});
+  info.append(steps);
+ }
  if((e.event_id==='PUB-HEMA-20261123'||e.event_id==='PUB-HEMA-20261128')&&mode==='FORM'){
   const details=window.ImperionEventI18n?.note(e,lang);
   if(details){const p=document.createElement('p');p.className='catalog-summary';p.textContent=details;info.append(p);}
@@ -573,11 +580,16 @@ $('rsvpForm').addEventListener('submit',async event=>{event.preventDefault();con
     const request=window.ImperionTrainingPayment?.requestOptions(currentEvent,body)
       ||{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)};
     const response=await fetch(ENDPOINT,{method:'POST',...request,cache:'no-store',signal:AbortSignal.timeout(30000)});
-    if(response.status===409)throw Error('price_changed');
-    if(!response.ok)throw Error('submission_failed');const payload=await response.json();if(!payload.ok)throw Error('submission_rejected');
-    // One-screen flow: first create the RSVP, then attach its optional existing
-    // transfer receipt using the private code just issued. Never double-register.
-    if(documentToAttach){
+    const payload=await response.json();
+    if(!response.ok||!payload.ok){
+      const error=payload.error||(response.status===409?'price_changed':'submission_rejected');
+      throw Error(error);
+    }
+    const sentPdf=request.body instanceof FormData;
+    // Atomic submissions already included the file; never follow them with a second request.
+    if(documentToAttach && sentPdf && payload.paymentEvidenceStatus!=='PROOF_RECEIVED')throw Error('submission_rejected');
+    // Preserve the optional continuation flow for non-strict events only.
+    if(documentToAttach && !sentPdf && payload.paymentEvidenceStatus!=='PROOF_RECEIVED'){
       if(payload.resumeToken){
         try{
           const uploaded=await window.ImperionTrainingPayment.uploadManualProof(
@@ -591,7 +603,8 @@ $('rsvpForm').addEventListener('submit',async event=>{event.preventDefault();con
     result.className='state success';showReceipt(events.find(e=>e.event_id===body.eventId),body,payload);
     form.reset();updateGuardian();form.querySelectorAll('[type=checkbox]').forEach(el=>el.checked=false);renderEvents();form.hidden=true;
    }catch(error){result.className='state error';result.textContent=error?.message==='price_changed'
-    ?window.ImperionTrainingPayment.changedMessage(lang):t('failure');result.hidden=false;
+    ?window.ImperionTrainingPayment.changedMessage(lang)
+     :(window.ImperionTrainingPayment?.strictErrorMessage?.(error?.message,lang)||t('failure'));result.hidden=false;
     if(error?.message==='price_changed')loadEvents();
   }
   finally{submitting=false;form.removeAttribute('aria-busy');btn.disabled=eventMode(events.find(e=>e.event_id===$('eventId').value))!=='FORM';btn.textContent=t('send');result.focus({preventScroll:true});result.scrollIntoView({block:'nearest'});}
@@ -614,6 +627,6 @@ $('retry').addEventListener('click',loadEvents);
 setLang(lang);updateGuardian();loadEvents();
 </script>
 <script>if(Date.now()>Date.parse('2026-11-04T00:00:00+01:00')){const e=document.getElementById('bw-cancel-20261028');if(e)e.remove();}</script>
-<script src="../multi-cart.js?v=20261124ux2"></script>
+<script src="../multi-cart.js?v=20261204pdf9"></script>
 </body>
 </html>
