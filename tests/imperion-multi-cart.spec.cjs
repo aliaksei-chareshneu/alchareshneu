@@ -18,13 +18,20 @@ function stub(page,posted,catalog=fixtures){return page.route(API,route=>{
  const method=route.request().method();
  if(method==='OPTIONS')return route.fulfill({status:204,headers:cors});
  if(method==='GET')return route.fulfill({status:200,contentType:'application/json',headers:cors,body:JSON.stringify({events:catalog})});
+ const contentType=route.request().headers()['content-type']||'';
+ if(contentType.startsWith('multipart/form-data;')){
+  const raw=route.request().postDataBuffer().toString();
+  const fields=raw.split('\r\n\r\n');
+  posted.push({...JSON.parse(fields[1].split('\r\n')[0]),pdfAttached:raw.includes('name="paymentProof"; filename="test-receipt.pdf"')});
+  return route.fulfill({status:200,contentType:'application/json',headers:cors,body:JSON.stringify({ok:true,status:'RECEIVED',reference:'11111111-1111-4111-8111-111111111111',confirmed:false,bankVerified:false,paymentEvidenceStatus:'PROOF_RECEIVED',pdfReviewStatus:'NEEDS_MANUAL_REVIEW'})});
+ }
  posted.push(JSON.parse(route.request().postData()));
  return route.fulfill({status:200,contentType:'application/json',headers:cors,body:JSON.stringify({ok:true,cartId:'12345678-1234-4234-8234-123456789abc',cartToken:'A'.repeat(43),controller:'MIXED',references:[],secrets:[],confirmed:false,bankVerified:false})});
 });}
 async function pick(page,name){const detail=page.locator('.event-search-collapse');if((await detail.getAttribute('open'))===null)await detail.locator('summary').click();await page.locator('#eventSearch').fill(name);await expect(page.locator('#eventMatches')).toBeVisible();await page.locator('#eventMatches .match-option').filter({hasText:name}).first().click();}
 for(const lang of ['cs','en','ru','uk']){
  const path='/register/'+(lang==='cs'?'':lang+'/');
- test(lang+' participant selects two dates, corrects choice and one form request',async({page})=>{
+ test(lang+' participant can edit paid dates but cannot submit a combined paid cart',async({page})=>{
    const posted=[];await stub(page,posted);
    await page.goto(path+'?event=PUB-HEMA-MULTI-A');
    await expect(page.locator('#imperionMultiCart')).toBeVisible();
@@ -43,13 +50,13 @@ for(const lang of ['cs','en','ru','uk']){
    
    await page.locator('#submit').click();
    await expect(page.locator('#result')).toBeVisible();
-   expect(posted).toHaveLength(1);
-   expect(posted[0]).toMatchObject({action:'cart_submit',safety:true,photo:'NO',futureUpdates:false,osvcSellerConsent:false});
-   expect(posted[0].eventIds).toHaveLength(2);
-   expect(new Set(posted[0].eventIds).size).toBe(2);
+   await expect(page.locator('#result')).toHaveClass(/error/);
+   await expect(page.locator('#result')).toContainText('PDF');
+   await expect(page.locator('#rsvpForm')).toBeVisible();
+   expect(posted).toHaveLength(0);
  });
 }
-test('mixed internal controllers have one clean total and one intake; no payment payee displayed yet',async({page})=>{
+test('mixed paid HEMA controllers must be submitted separately; no payee shown in cart total',async({page})=>{
  const posted=[];await stub(page,posted);
  await page.goto('/register/en/?event=PUB-HEMA-MULTI-A');
  await pick(page,'Mock NGO Training');
@@ -62,9 +69,9 @@ test('mixed internal controllers have one clean total and one intake; no payment
  await page.locator('#safety').check();
  await page.locator('#submit').click();
  await expect(page.locator('#result')).toBeVisible();
- expect(posted).toHaveLength(1);
- expect(posted[0].action).toBe('cart_submit');
- expect(posted[0].eventIds).toEqual(['PUB-HEMA-MULTI-A','PUB-HEMA-MULTI-C']);
+ await expect(page.locator('#result')).toHaveClass(/error/);
+ await expect(page.locator('#result')).toContainText('choose one date at a time');
+ expect(posted).toHaveLength(0);
 });
 const eightDates=Array.from({length:8},(_,i)=>{
  const start=new Date(Date.now()+(6+i*3)*86400000).toISOString();
@@ -86,18 +93,22 @@ test('full-width layout, no empty desktop column, optional fields folded',async(
  await expect(page.locator('.event-search-collapse')).not.toHaveAttribute('open','');
  await expect(page.locator('#imperionMultiCart .cart-item')).toHaveCount(1);
 });
-test('one HEMA date submits via the same simple cart path',async({page})=>{
+test('one paid HEMA date submits once with a PDF, not through JSON cart',async({page})=>{
  const posted=[];await stub(page,posted,eightDates);
  await page.goto('/register/en/?event=PUB-HEMA-BUNDLE-0');
  await page.locator('#firstName').fill('Test');await page.locator('#lastName').fill('Buyer');
  await page.locator('#email').fill('buyer@example.invalid');await page.locator('#phone').fill('+420 777 123 456');
  await page.locator('#safety').check();
  await expect(page.locator('#imperionMultiCart .cart-consent input')).toBeHidden();
+ await page.locator('#osvcHemaSellerConsent').check();
+ await page.locator('#paymentProof').setInputFiles({name:'test-receipt.pdf',mimeType:'application/pdf',
+  buffer:Buffer.from('%PDF-1.4\n'+'.'.repeat(320)+'\n%%EOF\n')});
  await page.locator('#submit').click();
  await expect(page.locator('#result')).toBeVisible();
+ await expect(page.locator('#result')).toContainText('PDF');
  expect(posted).toHaveLength(1);
- expect(posted[0].action).toBe('cart_submit');
- expect(posted[0].eventIds).toEqual(['PUB-HEMA-BUNDLE-0']);
+ expect(posted[0]).toMatchObject({action:'new_hema_proof',eventId:'PUB-HEMA-BUNDLE-0',
+  proofRecipient:'OSVC',osvcSellerConsent:true,pdfAttached:true});
 });
 test('package preview: 4=800, 5=1040, 8=1600; Senior does not receive unearned package discount',async({page})=>{
  const posted=[];await stub(page,posted,eightDates);
