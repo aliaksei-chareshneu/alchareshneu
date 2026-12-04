@@ -203,9 +203,16 @@ function render(){
  }
  if(typeof refreshOptIns==='function')refreshOptIns();
  const detail=byId('rsvpDetails');if(detail&&multi)detail.hidden=false;
- if(all.some(isHEMA)&&byId('paymentProof'))byId('paymentProof').required=false;
- const pay=byId('trainingPayment');if(pay&&multi&&all.some(isHEMA))pay.hidden=true;
- else if(pay&&all.length===1&&isHEMA(all[0])&&all[0].trainingPayment)pay.hidden=false;
+ const pay=byId('trainingPayment');
+ if(pay&&multi&&all.some(isHEMA)){
+   pay.hidden=true;
+   const proof=byId('paymentProof');if(proof)proof.required=false;
+ }else if(pay&&all.length===1&&isHEMA(all[0])&&all[0].trainingPayment){
+   const wasHidden=pay.hidden;pay.hidden=false;
+   // A single paid HEMA date belongs to the canonical payment form. Do
+   // not clear its required PDF on initial render or after editing the cart.
+   if(wasHidden&&Number(all[0].price_czk)>0)window.ImperionTrainingPayment?.render(all[0],lang||'cs','FORM');
+ }
  const submit=byId('submit');if(submit&&all.some(isHEMA)){submit.disabled=false;submit.textContent=U().submit;}
  else if(submit&&multi){submit.textContent=c.submit.replace('{n}',String(all.length));}
  else if(submit&&typeof t==='function'){submit.textContent=t('send');}

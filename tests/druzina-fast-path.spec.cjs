@@ -176,6 +176,7 @@ test('Approved quote alone reveals bank details; unverified PDF stays manual',as
 async function fillPaidTraining(page){
  await page.goto('/register/?lang=en&event='+ID);
  await openLegacyPayment(page);
+ await expect(page.locator('#paymentProof')).toHaveAttribute('required','');
  await page.locator('#firstName').fill('Test');
  await page.locator('#lastName').fill('Visitor');
  await page.locator('#email').fill('example@example.invalid');
