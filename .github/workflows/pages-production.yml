@@ -118,7 +118,7 @@ jobs:
           test -s _pages/partners/index.html
           grep -Fq 'visual-first.css?v=20261116a' _pages/index.html
           grep -Fq 'site-reviews.js?v=20261116-en1' _pages/index.html
-          grep -Fq 'academy-choice-v4.js?v=20261113d' _pages/academy/index.html
+          grep -Fq 'academy-choice-v4.js?v=20261202interpret' _pages/academy/index.html
           grep -Fq 'site-calendar-policy.js?v=20261113c' _pages/register/index.html
           grep -Fq 'imperion-bootstrap.js?v=20261113b' _pages/index.html
           grep -Fq 'imperion-finish.css?v=20261113b' _pages/academy/a2/index.html
@@ -408,7 +408,7 @@ jobs:
                curl -fsSL --max-time 25 "$base/academy/academy-choice-v4.js?verify=$GITHUB_SHA" -o "$picker" &&
                curl -fsSL --max-time 25 "$base/site-calendar-policy.js?verify=$GITHUB_SHA" -o "$policy" &&
                grep -Fq 'site-reviews.js?v=20261116-en1' "$home" &&
-               grep -Fq 'academy-choice-v4.js?v=20261113d' "$academ" &&
+               grep -Fq 'academy-choice-v4.js?v=20261202interpret' "$academ" &&
                grep -Fq 'Rodičovské vouchery' "$partner" &&
                grep -Fq 'academy-service-picker' "$picker" &&
                grep -Fq 'PREVIEW-ONLY-' "$policy"; then
@@ -437,7 +437,7 @@ jobs:
             if [ ! -s /tmp/imperion-public-readback ]; then echo "Empty live $url" >&2; exit 1; fi
           done
           curl -fsSL --max-time 35 "$base/academy/?verify=$GITHUB_SHA" -o "$RUNNER_TEMP/imperion-academy-live.html"
-          grep -Fq 'academy-choice-v4.js?v=20261113d' "$RUNNER_TEMP/imperion-academy-live.html"
+          grep -Fq 'academy-choice-v4.js?v=20261202interpret' "$RUNNER_TEMP/imperion-academy-live.html"
           curl -fsSL --max-time 35 "$base/?verify=$GITHUB_SHA" -o "$RUNNER_TEMP/imperion-home-live.html"
           grep -Fq 'site-conversion-v5.css?v=20261113d' "$RUNNER_TEMP/imperion-home-live.html"
           curl -fsSL --max-time 35 "$base/academy/order/order.js?verify=$GITHUB_SHA" -o "$RUNNER_TEMP/imperion-order-live.js"
