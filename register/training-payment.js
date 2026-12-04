@@ -85,6 +85,13 @@
     const state=$('trainingPaymentPrivate');if(state)state.textContent='';
     renderApprovedQr(null);
   }
+  const strictHema=e=>e?.category==='HEMA Training'&&e?.community==='Družina Moravy'&&Number(e.price_czk)>0;
+  const STRICT={
+    cs:['Povinné PDF úhrady','Přiložte bankovní PDF již dohodnuté úhrady. Méně než 48 hodin před tréninkem: +25 %, kromě úplně prvního tréninku u nás. Balíček neplaťte znovu. Bez dohodnutých podmínek kontaktujte pořadatele. PDF není potvrzení místa ani připsání peněz.','Předávám PDF již dohodnuté placené služby Aliaksei Chareshneu (OSVČ), nikoli spolku.','Je to můj první trénink u vás (ověří pořadatel).'],
+    en:['Required payment PDF','Attach a bank PDF of an already agreed transfer. Less than 48 hours before training: +25%, except your first-ever training with us. Do not repay a prepaid pass. Contact the organiser if terms are not agreed. PDF is not bank settlement or seat confirmation.','I submit evidence for the already agreed paid service to Aliaksei Chareshneu (OSVČ), not the association.','This is my first-ever training with you (organiser will verify).'],
+    ru:['Обязательный PDF оплаты','Приложите банковский PDF уже согласованного перевода. Менее 48 часов: +25%, кроме самой первой тренировки у нас. Абонемент повторно не оплачивайте. Если условия не согласованы, свяжитесь с организатором. PDF не подтверждает зачисление или место.','Передаю PDF ранее согласованной платной услуги Aliaksei Chareshneu (OSVČ), не объединению.','Это моя самая первая тренировка у вас (организатор проверит).'],
+    uk:['Обов’язковий PDF оплати','Додайте банківський PDF погодженого переказу. Менше 48 годин: +25%, крім першого тренування у нас. Абонемент не сплачуйте повторно. Якщо умови не погоджені, зверніться до організатора. PDF не підтверджує зарахування або місце.','Передаю PDF раніше погодженої платної послуги Aliaksei Chareshneu (OSVČ), не спілці.','Це моє перше тренування у вас (організатор перевірить).']
+  };
   function render(event,lang,mode){
     const changed=latestEvent?.event_id!==event?.event_id||latestMode!==mode;
     latestEvent=event;latestLang=lang;latestMode=mode;
@@ -92,6 +99,7 @@
     if(!box||!proof||!plan)return;
     const q=event?.trainingPayment,osvc=q?.kind==='OSVC_EVENT';
     const hemaPersonal=osvc&&event?.category==='HEMA Training';
+    const strict=strictHema(event), strictNew=strict&&!token(), strictText=STRICT[lang]||STRICT.cs;
     box.hidden=!q||mode!=='FORM';
     if(changed){
       clearPrivateQuote(true);
@@ -163,7 +171,8 @@
     // approved quote. It cannot open payment collection or confirm a seat.
     const manual=(!osvc||hemaPersonal)&&isGoing;
     $('paymentProofField').hidden=!(good||manual);
-    proof.required=good;
+    proof.required=good||(strict&&isGoing);
+    if(strict&&isGoing&&$('checkoutPaymentDetails'))$('checkoutPaymentDetails').open=true;
     $('paymentPdfLabel').textContent=good?t.pdf:(manual?(MANUAL[lang]||MANUAL.cs).label:t.pdf);
     $('paymentProofHelp').textContent=good?t.pdfHelp:(manual?(MANUAL[lang]||MANUAL.cs).help:t.pdfHelp);
     if(!good&&!manual)proof.value='';
@@ -172,6 +181,32 @@
     if(manual&&!good){
       $('paymentProofRecipientLabel').textContent=(MANUAL[lang]||MANUAL.cs).payee;
       $('paymentProofRecipientHelp').textContent=(MANUAL[lang]||MANUAL.cs).payeeHelp;
+    }
+    if(strict){
+      $('trainingPaymentHeading').textContent=strictText[0];
+      $('trainingPaymentNote').textContent=strictText[1];
+      $('trainingPaymentInstructions').textContent=strictText[1];
+      $('trainingPaymentAmount').textContent='';
+      $('paymentProofField').hidden=!isGoing;
+      $('paymentPdfLabel').textContent=t.pdf;
+      $('paymentProofHelp').textContent=strictText[1];
+      if(strictNew){
+        consentWrap.hidden=!isGoing;
+        $('osvcHemaSellerConsent').required=isGoing;
+        $('osvcHemaConsentText').textContent=strictText[2];
+        if(payeeField)payeeField.hidden=true;
+        if($('paymentProofRecipient'))$('paymentProofRecipient').value='OSVC';
+      }else $('osvcHemaSellerConsent').required=false;
+      let first=$('firstEverTrainingWrap');
+      if(!first){first=document.createElement('label');first.id='firstEverTrainingWrap';first.className='field';
+        const cb=document.createElement('input');cb.type='checkbox';cb.id='firstEverTraining';
+        const label=document.createElement('span');label.id='firstEverTrainingText';first.append(cb,label);
+        consentWrap.parentNode.insertBefore(first,consentWrap.nextSibling);}
+      first.hidden=!strictNew||!isGoing;
+      $('firstEverTrainingText').textContent=strictText[3];
+    }else{
+      if($('firstEverTrainingWrap'))$('firstEverTrainingWrap').hidden=true;
+      if($('osvcHemaSellerConsent'))$('osvcHemaSellerConsent').required=false;
     }
     renderApprovedQr(good?privateQuote.payload:null);
     if(good){
@@ -199,6 +234,16 @@
     return copy[0]+': '+values+' Kč ('+copy[1]+'; '+(late?copy[2]:copy[3])+')';
   }
   function requestOptions(event,body){
+    if(strictHema(event)&&!token()&&body.rsvp!=='NO'){
+      const f=$('paymentProof')?.files?.[0];
+      if(body.rsvp!=='YES'||!f||f.size<100||f.size>5242880||!f.name.toLowerCase().endsWith('.pdf')||
+         !$('osvcHemaSellerConsent')?.checked)throw Error('payment_pdf_required');
+      const data=new FormData();
+      data.append('payload',JSON.stringify({...body,action:'new_hema_proof',trainingTier:tier(),
+        proofRecipient:'OSVC',osvcSellerConsent:true,firstEverTraining:!!$('firstEverTraining')?.checked}));
+      data.append('paymentProof',f,f.name);
+      return {body:data};
+    }
     if(!event?.trainingPayment)return {headers:{'Content-Type':'application/json'},body:JSON.stringify(body)};
     body.trainingTier=tier();
     if(!token())return {headers:{'Content-Type':'application/json'},body:JSON.stringify(body)};
