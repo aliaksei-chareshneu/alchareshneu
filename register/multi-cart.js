@@ -143,7 +143,7 @@ function render(){
  continueToContact.textContent=f.next;explain.textContent=f.none;
  seniorHead.textContent=U().seniorWhy;planHead.textContent=U().planWhy;infoHead.textContent=U().terms;
  byId('checkoutOptionalTitle')&&(byId('checkoutOptionalTitle').textContent=Q().optional);
- byId('checkoutPaymentTitle')&&(byId('checkoutPaymentTitle').textContent=Q().proof);
+ byId('checkoutPaymentTitle')&&(byId('checkoutPaymentTitle').textContent=currentEvents().some(e=>isHEMA(e)&&Number(e.price_czk)>0)?(({cs:'Povinné PDF úhrady',en:'Required payment PDF',ru:'Обязательный PDF оплаты',uk:'Обов’язковий PDF оплати'})[lang]||'Required payment PDF'):Q().proof);
  byId('eventSearchSummary')&&(byId('eventSearchSummary').textContent=Q().search);
  document.body.classList.toggle('hema-quick',currentEvents().some(isHEMA));
  resumeId.placeholder=c.id;resumeToken.placeholder=c.token;check.textContent=c.check;acceptText.textContent=c.accept;
@@ -294,6 +294,14 @@ async function getQuote(parent){const where=parent||receiptArea();
 }
 form.addEventListener('submit',async event=>{
  const all=currentEvents();
+ if(all.some(e=>isHEMA(e)&&Number(e.price_czk)>0)){
+   const details=byId('checkoutPaymentDetails');if(details)details.open=true;
+   if(all.length===1)return;
+   event.preventDefault();event.stopImmediatePropagation();
+   const result=byId('result');result.hidden=false;result.className='state error';
+   result.textContent=({cs:'Placený trénink: vyberte vždy jeden termín a přiložte PDF.',en:'Paid training: choose one date at a time and attach its PDF.',ru:'Платная тренировка: выберите одну дату и приложите PDF.',uk:'Платне тренування: оберіть одну дату і додайте PDF.'})[lang]||'Choose one paid training and attach its PDF.';
+   return;
+ }
  // A single ordinary event keeps the existing RSVP flow; multiple events
  // must all be sent together even when there are no HEMA sessions.
  if(!all.length||(all.length===1&&!isHEMA(all[0])))return;
