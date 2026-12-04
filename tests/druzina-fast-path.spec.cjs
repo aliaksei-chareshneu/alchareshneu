@@ -173,20 +173,7 @@ test('Approved quote alone reveals bank details; unverified PDF stays manual',as
  await expect(page.locator('#result')).toContainText('PDF');
 });
 
-test('One-screen already-paid PDF is attached to newly created RSVP, not a second registration',async({page})=>{
- const requests=[],responses=[];
- await mockApi(page,mockEvent(),async request=>{
-  requests.push(request);
-  if((request.headers()['content-type']||'').startsWith('multipart/')){
-   responses.push('PROOF_RECEIVED');
-   return {ok:true,status:'RECEIVED',reference:'11111111-1111-4111-8111-111111111111',
-    confirmed:false,paymentEvidenceStatus:'PROOF_RECEIVED',
-    pdfReviewStatus:'NEEDS_MANUAL_REVIEW',bankVerified:false,paymentNotApproved:true};
-  }
-  responses.push('RECEIVED');
-  return {ok:true,status:'RECEIVED',confirmed:false,
-   reference:'11111111-1111-4111-8111-111111111111',resumeToken:'A'.repeat(43)};
- });
+async function fillPaidTraining(page){
  await page.goto('/register/?lang=en&event='+ID);
  await openLegacyPayment(page);
  await page.locator('#firstName').fill('Test');
@@ -195,21 +182,72 @@ test('One-screen already-paid PDF is attached to newly created RSVP, not a secon
  await page.locator('#phone').fill('+420702000000');
  await page.locator('#safety').check();
  await expect(page.locator('#paymentProofField')).toBeVisible();
+ await expect(page.locator('#osvcHemaSellerConsent')).toBeVisible();
+}
+const trainingPdf={name:'prior-transfer.pdf',mimeType:'application/pdf',
+ buffer:Buffer.from('%PDF-1.4\n'+'.'.repeat(400)+'\n%%EOF\n')};
+
+test('One-screen already-paid PDF creates one RSVP in a single multipart request',async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ const requests=await mockApi(page,mockEvent(),async request=>{
+  expect(request.headers()['content-type']).toMatch(/^multipart\/form-data; boundary=/);
+  const fields=(request.postDataBuffer()||Buffer.alloc(0)).toString().split('\r\n\r\n');
+  expect(JSON.parse(fields[1].split('\r\n')[0])).toMatchObject({
+    action:'new_hema_proof',eventId:ID,proofRecipient:'OSVC',
+    osvcSellerConsent:true,firstEverTraining:true,rsvp:'YES'
+  });
+  const body=request.postDataBuffer().toString();
+  expect(body).toContain('name="paymentProof"; filename="prior-transfer.pdf"');
+  return {ok:true,status:'RECEIVED',reference:'11111111-1111-4111-8111-111111111111',
+    confirmed:false,paymentEvidenceStatus:'PROOF_RECEIVED',resumeToken:'A'.repeat(43),
+    pdfReviewStatus:'NEEDS_MANUAL_REVIEW',bankVerified:false,paymentNotApproved:true};
+ });
+ await fillPaidTraining(page);
  await expect(page.locator('#trainingPaymentInstructions')).not.toContainText('Transfer to');
- await page.locator('#paymentProof').setInputFiles({name:'prior-transfer.pdf',mimeType:'application/pdf',
-  buffer:Buffer.from('%PDF-1.4\\n'+'.'.repeat(400))});
+ await page.locator('#paymentProof').setInputFiles(trainingPdf);
+ await page.locator('#osvcHemaSellerConsent').check();
+ await page.locator('#firstEverTraining').check();
  await page.locator('#submit').click();
  await expect(page.locator('#result')).toBeVisible();
- expect(requests).toHaveLength(2);
- expect(responses).toEqual(['RECEIVED','PROOF_RECEIVED']);
- expect(requests[0].headers()['content-type']).toContain('application/json');
- expect(requests[1].headers()['content-type']).toContain('multipart/form-data');
- expect(requests[1].postData()).toContain('manual_proof');
- expect(requests[1].postData()).toContain('proofRecipient');
- expect(requests[1].postData()).toContain('DRUZINA');
- expect(requests[1].postData()).toContain('prior-transfer.pdf');
+ expect(requests).toHaveLength(1);
  await expect(page.locator('#result')).toContainText('PDF');
  await expect(page.locator('#result')).not.toContainText('bank verified');
+});
+
+test('Paid training cannot submit without a file, without OSVČ consent or with an invalid file',async({page})=>{
+ const requests=await mockApi(page,mockEvent());
+ await fillPaidTraining(page);
+ await page.locator('#osvcHemaSellerConsent').check();
+ await page.locator('#submit').click();
+ await expect(page.locator('#paymentProof')).toHaveJSProperty('required',true);
+ expect(requests).toHaveLength(0);
+ await page.locator('#paymentProof').setInputFiles(trainingPdf);
+ await page.locator('#osvcHemaSellerConsent').uncheck();
+ await page.locator('#submit').click();
+ await expect(page.locator('#osvcHemaSellerConsent')).toHaveJSProperty('required',true);
+ expect(requests).toHaveLength(0);
+ await page.locator('#osvcHemaSellerConsent').check();
+ await page.locator('#paymentProof').setInputFiles({...trainingPdf,name:'not-payment.txt'});
+ await page.locator('#submit').click();
+ await expect(page.locator('#result')).toContainText('Attach a valid bank PDF');
+ expect(requests).toHaveLength(0);
+});
+
+test('Duplicate payment PDF response never retries or reports success',async({page})=>{
+ await mockApi(page,mockEvent());
+ let requests=0;
+ await page.route('**/functions/v1/imperion-register',async route=>{
+  if(route.request().method()==='GET')return route.fallback();
+  requests++;
+  return route.fulfill({status:409,contentType:'application/json',body:JSON.stringify({error:'duplicate_payment_pdf'})});
+ });
+ await fillPaidTraining(page);
+ await page.locator('#osvcHemaSellerConsent').check();
+ await page.locator('#paymentProof').setInputFiles(trainingPdf);
+ await page.locator('#submit').click();
+ await expect(page.locator('#result')).toContainText('Do not pay again');
+ await expect(page.locator('#rsvpForm')).toBeVisible();
+ expect(requests).toBe(1);
 });
 
 test('Existing RSVP uses private code to upload receipt without duplicate booking',async({page})=>{

@@ -105,7 +105,7 @@
       clearPrivateQuote(true);
       if($('paymentProofRecipient'))$('paymentProofRecipient').value=event?.data_controller==='Družina Moravy, z. s.'?'DRUZINA':'OSVC';
     }
-    if(box.hidden){proof.required=false;proof.value='';$('trainingPaymentPrivate').textContent='';renderApprovedQr(null);return;}
+    if(box.hidden){proof.required=false;if($('osvcHemaSellerConsent'))$('osvcHemaSellerConsent').required=false;proof.value='';$('trainingPaymentPrivate').textContent='';renderApprovedQr(null);return;}
     const t=copy();
     if(hemaPersonal){
       const h=HEMA_PERSONAL[lang]||HEMA_PERSONAL.cs;
@@ -171,7 +171,7 @@
     // approved quote. It cannot open payment collection or confirm a seat.
     const manual=(!osvc||hemaPersonal)&&isGoing;
     $('paymentProofField').hidden=!(good||manual);
-    proof.required=good||(strict&&isGoing);
+    proof.required=good||(strictNew&&isGoing);
     if(strict&&isGoing&&$('checkoutPaymentDetails'))$('checkoutPaymentDetails').open=true;
     $('paymentPdfLabel').textContent=good?t.pdf:(manual?(MANUAL[lang]||MANUAL.cs).label:t.pdf);
     $('paymentProofHelp').textContent=good?t.pdfHelp:(manual?(MANUAL[lang]||MANUAL.cs).help:t.pdfHelp);
@@ -182,7 +182,7 @@
       $('paymentProofRecipientLabel').textContent=(MANUAL[lang]||MANUAL.cs).payee;
       $('paymentProofRecipientHelp').textContent=(MANUAL[lang]||MANUAL.cs).payeeHelp;
     }
-    if(strict){
+    if(strictNew){
       $('trainingPaymentHeading').textContent=strictText[0];
       $('trainingPaymentNote').textContent=strictText[1];
       $('trainingPaymentInstructions').textContent=strictText[1];
@@ -190,19 +190,18 @@
       $('paymentProofField').hidden=!isGoing;
       $('paymentPdfLabel').textContent=t.pdf;
       $('paymentProofHelp').textContent=strictText[1];
-      if(strictNew){
-        consentWrap.hidden=!isGoing;
-        $('osvcHemaSellerConsent').required=isGoing;
-        $('osvcHemaConsentText').textContent=strictText[2];
-        if(payeeField)payeeField.hidden=true;
-        if($('paymentProofRecipient'))$('paymentProofRecipient').value='OSVC';
-      }else $('osvcHemaSellerConsent').required=false;
+      consentWrap.hidden=!isGoing;
+      $('osvcHemaSellerConsent').required=isGoing;
+      $('osvcHemaConsentText').textContent=strictText[2];
+      if(payeeField)payeeField.hidden=true;
+      if($('paymentProofRecipient'))$('paymentProofRecipient').value='OSVC';
       let first=$('firstEverTrainingWrap');
       if(!first){first=document.createElement('label');first.id='firstEverTrainingWrap';first.className='field';
         const cb=document.createElement('input');cb.type='checkbox';cb.id='firstEverTraining';
         const label=document.createElement('span');label.id='firstEverTrainingText';first.append(cb,label);
         consentWrap.parentNode.insertBefore(first,consentWrap.nextSibling);}
-      first.hidden=!strictNew||!isGoing;
+      if(changed)$('firstEverTraining').checked=false;
+      first.hidden=!isGoing;
       $('firstEverTrainingText').textContent=strictText[3];
     }else{
       if($('firstEverTrainingWrap'))$('firstEverTrainingWrap').hidden=true;
@@ -236,8 +235,9 @@
   function requestOptions(event,body){
     if(strictHema(event)&&!token()&&body.rsvp!=='NO'){
       const f=$('paymentProof')?.files?.[0];
-      if(body.rsvp!=='YES'||!f||f.size<100||f.size>5242880||!f.name.toLowerCase().endsWith('.pdf')||
-         !$('osvcHemaSellerConsent')?.checked)throw Error('payment_pdf_required');
+      if(body.rsvp!=='YES'||!f)throw Error('payment_pdf_required');
+      if(f.size<100||f.size>5242880||!f.name.toLowerCase().endsWith('.pdf'))throw Error('invalid_payment_pdf');
+      if(!$('osvcHemaSellerConsent')?.checked)throw Error('personal_seller_consent_required');
       const data=new FormData();
       data.append('payload',JSON.stringify({...body,action:'new_hema_proof',trainingTier:tier(),
         proofRecipient:'OSVC',osvcSellerConsent:true,firstEverTraining:!!$('firstEverTraining')?.checked}));
@@ -361,6 +361,16 @@
     }catch{output.textContent=d.statusInvalid;}
     finally{btn.disabled=false;btn.textContent=d.statusCheck;}
   }
+  function strictErrorMessage(code,lang){
+    const text=({
+      payment_pdf_required:['Pro přihlášení zvolte účast a přiložte potvrzení o úhradě v PDF.','To register, select attending and attach your payment PDF.','Для записи выберите участие и приложите PDF оплаты.','Для реєстрації виберіть участь і додайте PDF оплати.'],
+      invalid_payment_pdf:['Přiložte platné bankovní PDF do 5 MB.','Attach a valid bank PDF no larger than 5 MB.','Приложите действительный банковский PDF до 5 МБ.','Додайте дійсний банківський PDF до 5 МБ.'],
+      personal_seller_consent_required:['Potvrďte, komu předáváte potvrzení o úhradě.','Confirm who receives your proof of payment.','Подтвердите, кому передаёте подтверждение оплаты.','Підтвердьте, кому передаєте підтвердження оплати.'],
+      already_registered_use_existing_code:['Přihláška už existuje. Použijte původní soukromý kód nebo kontaktujte pořadatele.','A registration already exists. Use your original private code or contact the organiser.','Заявка уже есть. Используйте первоначальный личный код или свяжитесь с организатором.','Заявка вже є. Скористайтеся початковим особистим кодом або зверніться до організатора.'],
+      duplicate_payment_pdf:['Toto PDF už evidujeme. Neplaťte znovu; kontaktujte pořadatele.','We already have this PDF. Do not pay again; contact the organiser.','Этот PDF уже получен. Не платите повторно, свяжитесь с организатором.','Цей PDF уже отримано. Не сплачуйте повторно, зверніться до організатора.']
+    })[code==='duplicate_registration_or_payment_pdf'?'already_registered_use_existing_code':code];
+    return text?.[({cs:0,en:1,ru:2,uk:3})[lang]??0]||null;
+  }
   function changedMessage(lang){return (T[lang]||T.cs).changed;}
   function receiptMessage(lang){return latestEvent?.trainingPayment?.kind==='OSVC_EVENT'?(OSVC_TEXT[lang]||OSVC_TEXT.cs).receipt:(T[lang]||T.cs).receipt;}
   function resumeMessage(lang){return latestEvent?.trainingPayment?.kind==='OSVC_EVENT'?(OSVC_TEXT[lang]||OSVC_TEXT.cs).codeReceipt:(T[lang]||T.cs).codeReceipt;}
@@ -384,7 +394,7 @@
       await navigator.clipboard.writeText(details);$('paymentCopyButton').textContent=t.copied;
     }catch{$('paymentCopyButton').textContent=t.failed;}
   });
-  window.ImperionTrainingPayment={render,catalogPrice,requestOptions,changedMessage,
+  window.ImperionTrainingPayment={render,catalogPrice,requestOptions,changedMessage,strictErrorMessage,
     receiptMessage,resumeMessage,clearPrivateQuote,uploadManualProof,
     manualUi:(language)=>MANUAL[language]||MANUAL.cs};
 })();

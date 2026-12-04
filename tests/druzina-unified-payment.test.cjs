@@ -172,4 +172,4 @@ test('already-transferred PDF is private, manually reviewed, and excluded from b
  }
 });
 
-test('new paid HEMA PDF first, no bank or seat confirmation',()=>{const a=edge.indexOf("if(action==='new_hema_proof')"),b=edge.indexOf("if(proof&&(!resumeToken||!payment))",a),s=edge.slice(a,b);assert.ok(s.includes("payment_pdf_required"));assert.ok(s.indexOf(".upload(pdfPath,bytes")<s.indexOf(".insert({"));assert.ok(s.includes("bankVerified:false")&&s.includes("FIRST_VISIT_CLAIM_UNVERIFIED"));assert.ok(ui.includes("action:'new_hema_proof'")&&ui.includes("proof.required=good||(strict&&isGoing)"));});
+test('new paid HEMA PDF first, no bank or seat confirmation',()=>{const a=edge.indexOf("if(action==='new_hema_proof')"),b=edge.indexOf("if(proof&&(!resumeToken||!payment))",a),s=edge.slice(a,b);assert.ok(s.includes("payment_pdf_required"));assert.ok(s.indexOf(".upload(pdfPath,bytes")<s.indexOf(".insert({"));assert.ok(s.includes("bankVerified:false")&&s.includes("FIRST_VISIT_CLAIM_UNVERIFIED"));assert.ok(ui.includes("action:'new_hema_proof'")&&ui.includes("proof.required=good||(strictNew&&isGoing)"));});

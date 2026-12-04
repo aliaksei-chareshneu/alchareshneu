@@ -196,7 +196,7 @@ a{color:var(--mint)}button,input,select{font:inherit}button{cursor:pointer}.skip
 <script src="./event-calendar.js?v=20261123ux2"></script>
 <script src="./calendar-standalone.js"></script>
 <script src="./vendor/qrcode.min.js"></script>
-<script src="./training-payment.js?v=20261204pdf9"></script>
+<script src="./training-payment.js?v=20261204pdf10"></script>
 <script>
 'use strict';
 const ENDPOINT='https://cmrknyhnnehyjpreehcf.supabase.co/functions/v1/imperion-register';
@@ -580,11 +580,16 @@ $('rsvpForm').addEventListener('submit',async event=>{event.preventDefault();con
     const request=window.ImperionTrainingPayment?.requestOptions(currentEvent,body)
       ||{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)};
     const response=await fetch(ENDPOINT,{method:'POST',...request,cache:'no-store',signal:AbortSignal.timeout(30000)});
-    if(response.status===409)throw Error('price_changed');
-    const payload=await response.json();if(!response.ok||!payload.ok)throw Error(payload.error||'submission_rejected');
-    // One-screen flow: first create the RSVP, then attach its optional existing
-    // transfer receipt using the private code just issued. Never double-register.
-    if(documentToAttach && payload.paymentEvidenceStatus!=='PROOF_RECEIVED'){
+    const payload=await response.json();
+    if(!response.ok||!payload.ok){
+      const error=payload.error||(response.status===409?'price_changed':'submission_rejected');
+      throw Error(error);
+    }
+    const sentPdf=request.body instanceof FormData;
+    // Atomic submissions already included the file; never follow them with a second request.
+    if(documentToAttach && sentPdf && payload.paymentEvidenceStatus!=='PROOF_RECEIVED')throw Error('submission_rejected');
+    // Preserve the optional continuation flow for non-strict events only.
+    if(documentToAttach && !sentPdf && payload.paymentEvidenceStatus!=='PROOF_RECEIVED'){
       if(payload.resumeToken){
         try{
           const uploaded=await window.ImperionTrainingPayment.uploadManualProof(
@@ -598,7 +603,8 @@ $('rsvpForm').addEventListener('submit',async event=>{event.preventDefault();con
     result.className='state success';showReceipt(events.find(e=>e.event_id===body.eventId),body,payload);
     form.reset();updateGuardian();form.querySelectorAll('[type=checkbox]').forEach(el=>el.checked=false);renderEvents();form.hidden=true;
    }catch(error){result.className='state error';result.textContent=error?.message==='price_changed'
-    ?window.ImperionTrainingPayment.changedMessage(lang):t('failure');result.hidden=false;
+    ?window.ImperionTrainingPayment.changedMessage(lang)
+     :(window.ImperionTrainingPayment?.strictErrorMessage?.(error?.message,lang)||t('failure'));result.hidden=false;
     if(error?.message==='price_changed')loadEvents();
   }
   finally{submitting=false;form.removeAttribute('aria-busy');btn.disabled=eventMode(events.find(e=>e.event_id===$('eventId').value))!=='FORM';btn.textContent=t('send');result.focus({preventScroll:true});result.scrollIntoView({block:'nearest'});}
