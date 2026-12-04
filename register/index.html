@@ -196,7 +196,7 @@ a{color:var(--mint)}button,input,select{font:inherit}button{cursor:pointer}.skip
 <script src="./event-calendar.js?v=20261123ux2"></script>
 <script src="./calendar-standalone.js"></script>
 <script src="./vendor/qrcode.min.js"></script>
-<script src="./training-payment.js?v=20261123pdf8"></script>
+<script src="./training-payment.js?v=20261204pdf9"></script>
 <script>
 'use strict';
 const ENDPOINT='https://cmrknyhnnehyjpreehcf.supabase.co/functions/v1/imperion-register';
@@ -581,10 +581,10 @@ $('rsvpForm').addEventListener('submit',async event=>{event.preventDefault();con
       ||{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)};
     const response=await fetch(ENDPOINT,{method:'POST',...request,cache:'no-store',signal:AbortSignal.timeout(30000)});
     if(response.status===409)throw Error('price_changed');
-    if(!response.ok)throw Error('submission_failed');const payload=await response.json();if(!payload.ok)throw Error('submission_rejected');
+    const payload=await response.json();if(!response.ok||!payload.ok)throw Error(payload.error||'submission_rejected');
     // One-screen flow: first create the RSVP, then attach its optional existing
     // transfer receipt using the private code just issued. Never double-register.
-    if(documentToAttach){
+    if(documentToAttach && payload.paymentEvidenceStatus!=='PROOF_RECEIVED'){
       if(payload.resumeToken){
         try{
           const uploaded=await window.ImperionTrainingPayment.uploadManualProof(
@@ -621,6 +621,6 @@ $('retry').addEventListener('click',loadEvents);
 setLang(lang);updateGuardian();loadEvents();
 </script>
 <script>if(Date.now()>Date.parse('2026-11-04T00:00:00+01:00')){const e=document.getElementById('bw-cancel-20261028');if(e)e.remove();}</script>
-<script src="./multi-cart.js?v=20261124ux2"></script>
+<script src="./multi-cart.js?v=20261204pdf9"></script>
 </body>
 </html>
