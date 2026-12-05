@@ -6,7 +6,17 @@ test('3 stable official Czech tender queries; no key required',()=>{assert.equal
 test('parse original-type TED eForms multilingual payload; no invented budget/closing date',()=>{const p=parseTedResponse({notices:[example,example]},'IT',new Date('2026-11-03T15:00:00Z'));assert.equal(p.received,2);assert.equal(p.items.length,1);const n=p.items[0];assert.equal(n.buyer,'ČEPS, a.s.');assert.match(n.source_url,/760875-2026$/);assert.equal(n.deadline_on,null);assert.equal(n.status,'REVIEW_UNCOSTED');assert.equal(n.notice_value_raw,null);});
 test('reject hostile IDs, empty titles, stale actual deadline, malformed responses',()=>{assert.equal(normalizeNotice({...example,'publication-number':'../../evil'},'IT'),null);assert.equal(normalizeNotice({...example,'notice-title':'x'},'IT'),null);assert.equal(normalizeNotice({...example,'deadline-receipt-tender-date-lot':['2026-11-01']},'IT',new Date('2026-11-03')),null);assert.throws(()=>parseTedResponse({notices:'invalid'},'IT'));});
 test('economic hard gate uses actual owner quote and ALL hours, never TED contract total',()=>{assert.equal(moneyGate(undefined,10,0).gate,'REVIEW_UNCOSTED');assert.deepEqual(moneyGate(6000,4,1000),{gate:'PASS_ESTIMATE',net_czk_per_full_hour:1250});assert.equal(moneyGate(6000,7,1000).gate,'REJECT_UNDER_1000');assert.equal(moneyGate(9000,0).gate,'REVIEW_UNCOSTED');});
-test('Prague DST produces exactly two local daily slots weekdays',()=>{assert.equal(pragueSlot(new Date('2026-11-03T06:20:00Z')).allowed,true);assert.equal(pragueSlot(new Date('2026-07-07T05:20:00Z')).allowed,true);assert.equal(pragueSlot(new Date('2026-07-07T06:20:00Z')).allowed,false);assert.equal(pragueSlot(new Date('2026-11-07T06:20:00Z')).allowed,false);});
+test('Prague DST produces exactly two local daily slots on all seven days',()=>{
+  for(const [start,h1,h2] of [['2026-11-30',6,12],['2026-07-06',5,11]]){
+    for(let d=0;d<7;d++){
+      const base=new Date(start+'T00:00:00Z');base.setUTCDate(base.getUTCDate()+d);
+      for(const [h,m,expected] of [[h1,20,true],[h2,20,true],[h1,19,false],[h2,21,false],[h1+1,20,false],[h2+1,20,false]]){
+        const t=new Date(base);t.setUTCHours(h,m,0,0);
+        assert.equal(pragueSlot(t).allowed,expected,t.toISOString());
+      }
+    }
+  }
+});
 
 test('TED request includes actual eForms lot submission dates, not generic-only deadline',()=>{
   const q=tedRequest('72000000');
