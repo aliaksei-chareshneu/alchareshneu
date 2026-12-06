@@ -110,7 +110,7 @@ jobs:
       - name: Check public RSVP frontend, consent and server contract
         run: |
           node tests/imperion-rsvp-source.test.cjs
-          node --test tests/imperion-registration-window.test.cjs
+          node --test tests/imperion-registration-window.test.cjs tests/druzina-fixed-meeting.test.cjs
 
       - name: Verify individual Druzina prices, private quote, 48h surcharge and PDF receipts
         run: node --test tests/druzina-unified-payment.test.cjs tests/druzina-pdf-proof-review.test.mjs tests/druzina-fio-automation.test.mjs

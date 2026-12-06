@@ -89,6 +89,7 @@ html[lang="en"] .tab-btn [data-courses-nav-lang="en"],
 html[lang="ru"] .tab-btn [data-courses-nav-lang="ru"],
 html[lang="uk"] .tab-btn [data-courses-nav-lang="uk"]{display:inline}
 </style>
+<link rel="stylesheet" href="../images/atlas/visual-atlas.css?v=20261206a">
 </head>
 <body data-imperion-scope="shared" data-imperion-design="academy">
 <a class="skip-link" href="#page-content" data-exp="skip">Skip to content</a>
@@ -128,22 +129,13 @@ html[lang="uk"] .tab-btn [data-courses-nav-lang="uk"]{display:inline}
 </div>
 
 <main id="page-content">
-<section class="hero" id="academy">
-    <!-- CHARACTER HERO ART — "the Scholar" — was previously only on the
-         main hub hero (comment there: "Eternal Learning / Academy"); this
-         is the page it was actually made for. Video autoplays muted/looped
-         on desktop, static frame on mobile — see styles.css. -->
+<section data-hero-atlas="a03" class="hero" id="academy">
     <div class="hero-visuals hero-visuals-main" aria-hidden="true">
-      <video class="hero-photo hero-photo--video hero-photo--scholar"
-             muted loop playsinline preload="none"
-             poster="../images/hero-scholar.jpg">
-        <source src="../images/hero-scholar.mp4" type="video/mp4">
-      </video>
-      <picture>
-        <source srcset="../images/hero-scholar.webp" type="image/webp">
-        <img class="hero-photo hero-photo--static hero-photo--scholar"
-             src="../images/hero-scholar.jpg" alt="" loading="eager" fetchpriority="high">
-      </picture>
+<picture>
+          <source media="(max-width: 760px)" srcset="../images/atlas/aliaksei/03-academy-phone.webp" type="image/webp">
+          <img class="hero-photo hero-photo--scholar atlas-scene-image"
+               src="../images/atlas/aliaksei/03-academy.webp" alt="" width="1536" height="1024" loading="eager" decoding="async">
+        </picture>
       <div class="hero-scrim"></div>
     </div>
 

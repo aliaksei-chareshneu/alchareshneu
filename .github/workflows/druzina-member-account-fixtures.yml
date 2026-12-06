@@ -31,7 +31,7 @@ jobs:
           node-version: '24'
       - run: npm ci --ignore-scripts
       - run: npx playwright install --with-deps chromium
-      - run: node --test tests/imperion-rsvp-source.test.cjs tests/druzina-unified-payment.test.cjs tests/druzina-member-account.test.cjs
+      - run: node --test tests/imperion-rsvp-source.test.cjs tests/druzina-unified-payment.test.cjs tests/druzina-member-account.test.cjs tests/imperion-public-hema-location.test.cjs
       - run: |
           export ACCOUNT_TEST_SCREEN_DIR="$RUNNER_TEMP/druzina-account-fixture"
           mkdir -p "$ACCOUNT_TEST_SCREEN_DIR"

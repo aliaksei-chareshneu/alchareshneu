@@ -66,6 +66,7 @@
 <script src="../site-calendar-policy.js?v=20261113c" defer></script>
 <script src="../site-clarity-pages.js?v=20261113c" defer></script>
 <link rel="stylesheet" href="../visual-first.css?v=20261116a">
+<link rel="stylesheet" href="../images/atlas/visual-atlas.css?v=20261206a">
 </head>
 <body data-imperion-scope="shared" data-imperion-design="walkers">
 <a class="skip-link" href="#page-content" data-exp="skip">Skip to content</a>
@@ -103,15 +104,13 @@
 </div>
 
 <main id="page-content">
-<section class="hero" id="walkers">
-    <!-- CHARACTER HERO ART — "the Ranger" — kept in sync with the
-         matching block on the main index.html walkers hero. -->
+<section data-hero-atlas="a04" class="hero" id="walkers">
     <div class="hero-visuals hero-visuals-walkers" aria-hidden="true">
       <picture>
-        <source srcset="../images/hero-ranger.webp" type="image/webp">
-        <img class="hero-photo hero-photo--kenburns hero-photo--ranger"
-             src="../images/hero-ranger.jpg" alt="" loading="eager" fetchpriority="high">
-      </picture>
+          <source media="(max-width: 760px)" srcset="../images/atlas/aliaksei/04-brnowalkers-phone.webp" type="image/webp">
+          <img class="hero-photo hero-photo--ranger atlas-scene-image"
+               src="../images/atlas/aliaksei/04-brnowalkers.webp" alt="" width="1536" height="1024" loading="eager" decoding="async">
+        </picture>
       <div class="hero-scrim"></div>
     </div>
 
