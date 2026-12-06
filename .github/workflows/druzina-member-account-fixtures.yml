@@ -1,5 +1,14 @@
 name: Druzina member account isolated fixtures
 on:
+  pull_request:
+    branches: ['main']
+    paths:
+      - '.github/workflows/druzina-member-account-fixtures.yml'
+      - 'register/**'
+      - 'druzina/ucet/**'
+      - 'supabase/functions/imperion-register/**'
+      - 'supabase/migrations/20261206083000_druzina_member_account.sql'
+      - 'tests/druzina-member-account*'
   push:
     branches: ['feat/druzina-member-account-20261206']
     paths:
