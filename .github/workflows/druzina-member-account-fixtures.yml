@@ -23,7 +23,17 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npx playwright install --with-deps chromium
       - run: node --test tests/imperion-rsvp-source.test.cjs tests/druzina-unified-payment.test.cjs tests/druzina-member-account.test.cjs
-      - run: node tests/druzina-member-account-browser.cjs
+      - run: |
+          export ACCOUNT_TEST_SCREEN_DIR="$RUNNER_TEMP/druzina-account-fixture"
+          mkdir -p "$ACCOUNT_TEST_SCREEN_DIR"
+          node tests/druzina-member-account-browser.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: druzina-account-synthetic-desktop-mobile
+          path: ${{ runner.temp }}/druzina-account-fixture/*.png
+          if-no-files-found: ignore
+          retention-days: 7
   postgres:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
