@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Kontrola jednoho reportu Power BI proti zdrojovým datům. Uvidíte, odkud se bere rozdíl, a dostanete opakovatelnou kontrolu. Veřejná ukázka na syntetických datech.">
+  <meta name="theme-color" content="#11181b">
+  <title>Kontrola reportů Power BI | Aliaksei Chareshneu</title>
+  <link rel="canonical" href="https://aliaksei-chareshneu.github.io/alchareshneu/corporate/power-bi-qa/">
+  <style>
+    :root{color-scheme:dark;--bg:#11181b;--panel:#192225;--border:#3b4b4c;--text:#f2f1e8;--muted:#c0c9c4;--accent:#c5f76c;--accent-text:#162006;--warn:#ffd4c3}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:1rem/1.6 system-ui,sans-serif}
+    .wrap{width:min(100% - 2rem,64rem);margin-inline:auto}
+    header{border-bottom:1px solid var(--border)}header .wrap{display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap;padding-block:1rem}
+    .brand{font-weight:690}.category{font-size:.875rem;color:var(--muted)}
+    main{padding-block:clamp(2rem,5vw,5rem) 2rem}.hero{max-width:49rem}.eyebrow{display:inline-block;font-size:.81rem;letter-spacing:.11em;text-transform:uppercase;font-weight:720;color:var(--accent)}
+    h1,h2,h3{line-height:1.13;text-wrap:balance;margin:0}h1{font-size:clamp(2.35rem,6.35vw,5.25rem);letter-spacing:-.055em;max-width:15ch;margin-block:.6rem 1rem}
+    h2{font-size:clamp(1.55rem,4vw,2.38rem);letter-spacing:-.025em}h3{font-size:1.11rem}
+    p{margin:.75rem 0 0}.lead{max-width:56ch;font-size:clamp(1.05rem,2.4vw,1.31rem);color:var(--muted)}
+    a{color:var(--accent);text-underline-offset:.2em}a:focus-visible,summary:focus-visible{outline:2px solid #fff;outline-offset:4px}
+    .cta{display:inline-flex;align-items:center;justify-content:center;min-height:3rem;padding:.65rem 1.15rem;border-radius:.4rem;background:var(--accent);color:var(--accent-text);font-weight:750;text-decoration:none}
+    .cta:hover{background:#d7ff9a}.actions{display:flex;flex-wrap:wrap;align-items:center;gap:1rem;margin-block:1.5rem .3rem}
+    .privacy{font-size:.91rem;color:var(--muted);max-width:60ch}.proof{margin-block:3rem 0;padding:clamp(1rem,3vw,2rem);background:var(--panel);border:1px solid var(--border);border-radius:.7rem}
+    .proof .note{color:var(--muted);max-width:65ch}.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.8rem;margin-block:1.3rem}
+    .stat{padding:1rem;background:var(--bg);border:1px solid var(--border);border-radius:.35rem;min-width:0}.delta{color:var(--warn);font-weight:750;font-size:clamp(1.2rem,3vw,1.75rem);letter-spacing:-.035em;margin-top:.35rem}
+    .stat dl{margin:.72rem 0 0;font-size:.91rem;color:var(--muted)}.stat dl div{display:flex;gap:.45rem;justify-content:space-between}.stat dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+    details{border-top:1px solid var(--border);padding-block:.8rem .35rem}summary{cursor:pointer;font-weight:650}summary:hover{color:var(--accent)}
+    .errors{margin:.7rem 0 0;padding-left:1.4rem}.errors li+li{margin-top:.34rem}code{color:var(--accent);font-size:.92em}.caption{font-size:.9rem;color:var(--muted);margin-top:1.2rem}
+    .scope{margin-top:3rem;display:grid;grid-template-columns:1fr 1.2fr;gap:1.5rem}.scope p+p{margin-top:.86rem}
+    footer{margin-top:2rem;padding-block:1em 2em;border-top:1px solid var(--border);font-size:.9rem;color:var(--muted)}footer .wrap{overflow-wrap:anywhere}
+    @media(max-width:42rem){.stats,.scope{grid-template-columns:1fr}.stat{max-width:none}h1{max-width:none}}
+  </style>
+</head>
+<body>
+  <header><div class="wrap"><span class="brand">Aliaksei Chareshneu</span><span class="category">Firemní služby · Brno / online</span></div></header>
+  <main class="wrap">
+    <section class="hero" aria-labelledby="headline">
+      <span class="eyebrow">Analýza dat / Power BI</span>
+      <h1 id="headline">Když čísla v Power BI nesedí</h1>
+      <p class="lead">Porovnám výstup jednoho reportu s dohodnutým zdrojem. Dostanete konkrétní odchylky po řádcích, vysvětlení dopadu na ukazatele a kontrolu, kterou můžete spustit znovu.</p>
+      <div class="actions">
+        <a class="cta" href="mailto:chereshnev.biochem@gmail.com?subject=Power%20BI%20%E2%80%93%20kontrola%20reportu&amp;body=Dobr%C3%BD%20den%2C%0A%0AFirma%3A%0AKter%C3%BD%20report%20nebo%20ukazatel%20nesed%C3%AD%3A%0APo%C5%BEadovan%C3%BD%20term%C3%ADn%3A%0A">Poptat kontrolu reportu</a>
+        <a href="#ukazka">Prohlédnout ukázku</a>
+      </div>
+      <p class="privacy">Na začátek stačí stručně popsat problém. Nezasílejte přístupové údaje ani neveřejné exporty v prvním e-mailu.</p>
+    </section>
+
+    <section class="proof" id="ukazka" aria-labelledby="proof-title">
+      <span class="eyebrow">Ověřitelná ukázka</span>
+      <h2 id="proof-title">Tři nesrovnalosti v jednom exportu</h2>
+      <p class="note">Vymyšlené údaje. Porovnání zdrojové tabulky s exportem reportu. Rozdíl je vždy export minus zdroj.</p>
+      <div class="stats">
+        <article class="stat"><h3>Čistá hodnota</h3><div class="delta">−3 200&nbsp;Kč</div><dl><div><dt>Zdroj</dt><dd>12 200&nbsp;Kč</dd></div><div><dt>Export</dt><dd>9 000&nbsp;Kč</dd></div></dl></article>
+        <article class="stat"><h3>Jedinečné objednávky</h3><div class="delta">−1</div><dl><div><dt>Zdroj</dt><dd>4</dd></div><div><dt>Export</dt><dd>3</dd></div></dl></article>
+        <article class="stat"><h3>Uhrazená částka</h3><div class="delta">−3 200&nbsp;Kč</div><dl><div><dt>Zdroj</dt><dd>11 000&nbsp;Kč</dd></div><div><dt>Export</dt><dd>7 800&nbsp;Kč</dd></div></dl></article>
+      </div>
+      <details>
+        <summary>Co přesně kontrola našla</summary>
+        <ol class="errors">
+          <li><code>S001</code> je v exportu dvakrát, v podkladu jednou. Druhý řádek přidal 2 400&nbsp;Kč.</li>
+          <li><code>S002</code> má v exportu 3 000&nbsp;Kč místo 3 600&nbsp;Kč.</li>
+          <li><code>S004</code> v exportu chybí. Ve zdroji je uhrazených 5 000&nbsp;Kč.</li>
+        </ol>
+      </details>
+      <p class="caption"><a href="ukazka.zip" download>Stáhnout ukázku (ZIP)</a> · dva vstupní soubory CSV, seznam odchylek a skript v Pythonu. Nejde o soubor PBIX ani o zveřejněný klientský report.</p>
+    </section>
+
+    <section class="scope" aria-labelledby="scope-title">
+      <h2 id="scope-title">Co obsahuje placený pilot</h2>
+      <div>
+        <p>Jeden existující report, jeden schválený export a nejvýše tři dohodnuté ukazatele. Výstup: seznam odchylek v CSV a opakovatelná kontrola. Pilot sám report ani zdrojová data neupravuje.</p>
+        <p>Rozsah, bezpečný způsob předání podkladů, cenu a termín nejdřív potvrdíme písemně.</p>
+      </div>
+    </section>
+  </main>
+  <footer><div class="wrap">Aliaksei Chareshneu, Ph.D. · OSVČ · IČO 23041625 · <a href="mailto:chereshnev.biochem@gmail.com">chereshnev.biochem@gmail.com</a></div></footer>
+</body>
+</html>
