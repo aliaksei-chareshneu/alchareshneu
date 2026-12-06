@@ -46,10 +46,16 @@
   try{draw(await A.send('training_account_history'));}
   catch(e){showLogin();message(error(e));}
  }
- const problem=A.consumeCallback();
- if(problem)message(problem==='invalid_link'?t.invalid:t.unavailable);
+ function consumeLogin(){
+  const problem=A.consumeCallback();
+  if(problem){message(problem==='invalid_link'?t.invalid:t.unavailable);}
+  else{message('');}
+  if(A.hasSession())void refresh();else showLogin();
+ }
  if(Q.get('event')||Q.get('lang'))A.rememberNext(lang,Q.get('event')||A.lastNext().eventId);
- if(A.hasSession())refresh();else showLogin();
+ consumeLogin();
+ // Email clients can reuse this existing tab, resulting in a fragment-only navigation.
+ window.addEventListener('hashchange',()=>{if(location.hash)consumeLogin();});
  $('magic').addEventListener('submit',async e=>{
   e.preventDefault();const button=e.submitter||$('magic').querySelector('button');button.disabled=true;message('');
   A.rememberNext(lang,Q.get('event')||A.lastNext().eventId);

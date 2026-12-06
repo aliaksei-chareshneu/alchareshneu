@@ -33,6 +33,7 @@ const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/ja
  for(const viewport of [{width:1280,height:900},{width:390,height:844}]){
   const c=await browser.newContext({viewport});
   const page=await c.newPage(), requests=[], errors=[];
+  page.setDefaultTimeout(8500);
   page.on('pageerror',err=>errors.push(err.message));
   // No network access to production, including when a fixture request is malformed.
   await c.route('**/*',async r=>{
