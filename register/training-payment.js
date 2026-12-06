@@ -5,6 +5,10 @@
 (function(){
   'use strict';
   const API='https://cmrknyhnnehyjpreehcf.supabase.co/functions/v1/imperion-register';
+  function postPrivate(options,event){
+    const account=window.ImperionTrainingAccount;
+    return fetch(API,account?.authorizeOptions(options,account.isTraining(event))||options);
+  }
   const PRICE_NAMES={STANDARD:{cs:'První / standardní',en:'First / standard',ru:'Первое / обычное',uk:'Перше / звичайне'},SENIOR:{cs:'Senior (po ověření)',en:'Senior (verified only)',ru:'Senior (после проверки)',uk:'Senior (після перевірки)'},STARTER4:{cs:'Starter 4 (4 tréninky)',en:'Starter 4 (4 sessions)',ru:'Starter 4 (4 занятия)',uk:'Starter 4 (4 заняття)'}};
   const T={
     cs:{heading:'Cena a doklad o platbě tréninku',choose:'Požadovaný tarif',intro:'Základní cena za 2 h: první návštěva 240 Kč, ověřený Senior 120 Kč; Starter 4 = 800 Kč za čtyři tréninky / 30 dnů. Po prvním zaplaceném a absolvovaném tréninku lze do 48 hodin doplatit 560 Kč na Starter 4. Toto navýšení balíčku vyžaduje zvláštní ověření.',late:'Standardně je nutné odeslat platbu a nahrát PDF nejpozději 48 hodin před tréninkem. Pozdější přihlášku lze přijmout jen po individuálním písemném schválení a s příplatkem 25 %.',notReady:'Platba zatím není otevřena. Odešlete přihlášku; po osobním písemném schválení částky a účtu a bankovním převodu nahrajete PDF potvrzení (max. 5 MB) sem do stejného formuláře. PDF není bankovní potvrzení připsání. Neplaťte ani necestujte před schválením.',ready:'Příjemce a účet zobrazíme až po potvrzení účasti a kontrole vašeho osobního kódu.',codeLabel:'Osobní kód předchozí žádosti (jen pro již podané žádosti)',codeHelp:'Noví zájemci ponechají prázdné a odešlou první žádost. Uschovejte si jednorázový kód, který získáte.',check:'Ověřit schválenou částku a účet',checking:'Ověřuji…',checkFirst:'Nejdříve ověřte svou cenu a platební údaje.',approved:'Individuálně schválený tarif: {tier}. Základ {base} Kč + příplatek {fee} Kč = CELKEM {total} Kč. Příjemce: {recipient}. Účet: {account}. Peníze odešlete pouze po písemném potvrzení organizátorem.',pdf:'PDF potvrzení bankovního převodu (max. 5 MB) *',pdfHelp:'JEDINÝM přijímaným potvrzením o odeslání platby je PDF z banky nahrané do tohoto formuláře (max. 5 MB). Zpráva, že jste zaplatili, screenshot ani samotná přihláška nestačí. Skryjte nesouvisející údaje. PDF samo neprokazuje připsání: peníze musí dorazit před začátkem tréninku a pořadatel je ověří.',pending:'Neplatný kód, nezaúčtovaná osobní nabídka nebo uzavřený termín; organizátor musí nejprve potvrdit účast.',changed:'Cena či 48hodinová hranice se změnila. Ověřte částku znovu.',receipt:'PDF přijato ke kontrole. Platba ani účast zatím nejsou potvrzeny.',codeReceipt:'Uložte tento soukromý jednorázový kód. Po písemném potvrzení organizátorem jej zadejte do stejného formuláře a ověřte nabídku. Kód není potvrzení místa.'},
@@ -281,8 +285,8 @@
       proofRecipient}));
     data.append('paymentProof',file,file.name);
     try{
-      const res=await fetch(API,{method:'POST',body:data,cache:'no-store',
-        signal:AbortSignal.timeout(30000)});
+      const res=await postPrivate({method:'POST',body:data,cache:'no-store',
+        signal:AbortSignal.timeout(30000)},event);
       if(!res.ok)throw Error('manual_upload_failed');
       const result=await res.json();
       if(result.ok!==true||result.paymentEvidenceStatus!=='PROOF_RECEIVED'||
@@ -292,11 +296,11 @@
       // A dropped response is not proof of a failed upload. Reuse the existing
       // read-only one-use-code status endpoint; never resubmit an RSVP.
       try{
-        const status=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},
+        const status=await postPrivate({method:'POST',headers:{'Content-Type':'application/json'},
           body:JSON.stringify({action:'status',eventId:event.event_id,
             firstName:body.firstName,lastName:body.lastName,email:body.email,
             paymentResumeToken:privateCode}),cache:'no-store',
-          signal:AbortSignal.timeout(10000)});
+          signal:AbortSignal.timeout(10000)},event);
         if(status.ok){
           const saved=await status.json();
           if(saved.ok===true&&saved.paymentEvidenceStatus==='PROOF_RECEIVED')
@@ -326,8 +330,8 @@
       photo:'NO',futureUpdates:false,rsvp:'YES',safety:$('safety').checked,
       language:latestLang,paymentResumeToken:token(),trainingTier:tier()};
     try{
-      const reply=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify(body),cache:'no-store',signal:AbortSignal.timeout(20000)});
+      const reply=await postPrivate({method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify(body),cache:'no-store',signal:AbortSignal.timeout(20000)},e);
       if(!reply.ok)throw Error(reply.status===409?'pending':'invalid');
       const payload=await reply.json(),p=payload.trainingPayment;
       if(!payload.ok||!p?.account||!p?.recipient||!p?.quoteLockedAt||
@@ -349,10 +353,10 @@
     }
     btn.disabled=true;output.textContent=d.statusWaiting;
     try{
-      const res=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},
+      const res=await postPrivate({method:'POST',headers:{'Content-Type':'application/json'},
         body:JSON.stringify({action:'status',eventId:e.event_id,
           firstName:first,lastName:last,email,paymentResumeToken:token()}),
-        cache:'no-store',signal:AbortSignal.timeout(20000)});
+        cache:'no-store',signal:AbortSignal.timeout(20000)},e);
       if(!res.ok)throw Error('invalid');
       const status=await res.json();
       output.textContent=status.confirmed?d.statusConfirmed:
@@ -398,3 +402,4 @@
     receiptMessage,resumeMessage,clearPrivateQuote,uploadManualProof,
     manualUi:(language)=>MANUAL[language]||MANUAL.cs};
 })();
+

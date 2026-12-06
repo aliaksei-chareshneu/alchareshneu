@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://cmrknyhnnehyjpreehcf.supabase.co; img-src 'self'; base-uri 'none'; form-action 'none'; frame-src 'none'; object-src 'none'">
+<title>Osobní účet · Družina Moravy</title>
+<link rel="stylesheet" href="./account.css">
+<script defer src="../../register/member-account.js"></script><script defer src="./account.js"></script>
+</head>
+<body>
+<header><nav class="wrap"><a href="../">Družina Moravy · Brno</a><div aria-label="Language"><a href="?lang=cs" data-lang="cs" lang="cs">CZ</a><a href="?lang=en" data-lang="en" lang="en">EN</a><a href="?lang=ru" data-lang="ru" lang="ru">RU</a><a href="?lang=uk" data-lang="uk" lang="uk">UA</a></div></nav></header>
+<main class="wrap"><div class="eyebrow">01 / Družina Moravy</div><h1 data-text="title">Osobní účet</h1><p class="intro" data-text="intro">Přihlášky na první i další trénink a přehled vašeho postupu.</p>
+<noscript><p>Pro osobní účet je nutný JavaScript. / JavaScript is required for your member account.</p></noscript>
+<section id="login" class="card" hidden>
+<h2 data-text="login">Přihlášení e-mailem</h2><p data-text="emailHelp">Jednorázový odkaz dorazí e-mailem. Heslo není potřeba.</p>
+<form id="magic"><label for="memberEmail" data-text="email">E-mail</label><input id="memberEmail" type="email" name="email" maxlength="254" required autocomplete="email"><button data-text="send" type="submit">Poslat přihlašovací odkaz</button></form>
+<p data-text="tab">Odkaz otevřete ve stejném prohlížeči. Po zavření této karty se znovu přihlaste.</p>
+</section>
+<section id="dashboard" hidden>
+<div class="account-bar"><p id="identity"></p><button id="logout" type="button" class="secondary" data-text="logout">Odhlásit se z této karty</button></div>
+<div class="card"><h2 data-text="nextHeading">Váš další trénink</h2><p data-text="how">Vyberte termín. U placeného tréninku přiložte bankovní PDF. Přijetí PDF není potvrzení platby ani místa.</p><a id="book" class="action" href="../../register/" data-text="book">Vybrat termín</a></div>
+<section class="card"><h2 data-text="history">Moje přihlášky a účast</h2><p id="progress"></p><p data-text="verifiedOnly">Účast se započítá teprve po potvrzení trenérem.</p><ol id="myRegistrations"></ol></section>
+<details class="card"><summary data-text="claim">Připojit starší přihlášku</summary><p data-text="claimHelp">Použijte stejné jméno a e-mail jako v původní přihlášce a soukromý kód jejího stavu. Pokud kód chybí, obraťte se na pořadatele.</p>
+<form id="claimForm"><label for="claimEvent" data-text="event">ID termínu</label><input id="claimEvent" name="eventId" maxlength="100" required autocomplete="off">
+<label for="claimFirst" data-text="first">Jméno</label><input id="claimFirst" name="firstName" maxlength="100" required autocomplete="given-name">
+<label for="claimLast" data-text="last">Příjmení</label><input id="claimLast" name="lastName" maxlength="100" required autocomplete="family-name">
+<label for="claimCode" data-text="code">Soukromý kód stavu</label><input id="claimCode" name="code" type="password" maxlength="43" required autocomplete="off">
+<button type="submit" data-text="link">Připojit</button></form></details>
+</section>
+<p id="message" aria-live="polite" role="status"></p>
+<footer><a href="../../register/privacy/" data-text="privacy">Soukromí</a> · <a href="../rules/" data-text="rules">Bezpečnost</a> · <a href="../" data-text="home">Zpět na web</a></footer>
+</main></body></html>

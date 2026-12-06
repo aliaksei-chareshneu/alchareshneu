@@ -1,0 +1,18 @@
+# Družina Moravy member account rollout
+
+**Release gate:** do not merge-and-enable blindly. Production is a shared project handling existing real payments and the OSVČ / Družina controllers. No production commands or changes are part of this PR.
+
+## Test and staged rollout
+
+1. Run `node --test tests/druzina-member-account.test.cjs` with Node 24. This runs the actual Edge request handler with in-memory DB/Auth/storage, using only synthetic users, event dates and PDFs. It does not execute PostgreSQL or send mail.
+2. In a separate Supabase project or isolated branch, apply the normal migration history and this additive migration. Test service-role cart behavior, history foreign-key relationship, PostgREST grants, cross-account isolation and one-time legacy claims, against real staging Postgres. Do not copy production registrations, PDFs or bank details into fixtures.
+3. Ensure Supabase Auth email confirmation is on and anonymous signup is off; set the **exact** allowed magic-link redirect for the environment. The production URL is `https://aliaksei-chareshneu.github.io/alchareshneu/druzina/ucet/`. Do not add a wildcard. Confirm approved transactional SMTP delivery and quotas under the operator's sender, no billing additions or credentials in browser or git. Test requesting, opening and consuming a real staging magic link in default desktop/mobile browsers. Verify browser back/refresh and expiry; tokens are tab-local and refresh tokens are not stored. No marketing consent is collected by login.
+4. Stage and test the statics and the Edge bundle together with `DRUZINA_ACCOUNTS_REQUIRED_ENABLED=YES` in staging. First visit + valid paid PDF, a repeat date + valid PDF, missing/invalid PDF, concurrent duplicate, same user history, other user unavailable, bank pending vs verified, legacy code continuation and unrelated event booking. Verify mobile and desktop. Existing registration acceptance stays separate from bank and seat confirmation.
+5. Roll out only after production authorization: backup and record current deployment version; apply migration first; deploy exact Edge bundle with gate **off**; update front-end; confirm real email workflow with explicitly authorized fixture and no irreversible transaction; switch only `DRUZINA_ACCOUNTS_REQUIRED_ENABLED` to `YES` after verification. Smoke-test public GET catalog reports the flag and check the member UI. Abort if email, CORS or receipt flow fail. Disable the flag and roll the exact front-end change back if necessary; leave additive columns/data intact. Don't globally turn on JWT verification for this mixed public/private function.
+
+## Data handling
+
+- New records are linked to a confirmed Supabase Auth identity by the Edge server. Do not reuse the identity from a request-body UUID or a matching mailbox alone for legacy rows.
+- Existing records, payment PDFs, seller, marketing/photo choices and prices stay in place. A legacy record can be attached only by the original name, verified mailbox and its existing private status code; older records without a usable code require reviewed organizer verification. Do not disclose whether a record belongs to someone else.
+- History uses current registration retention, typically 90 days after the particular event. This is not a permanent profile, school grade or member registry. A future longer-lived progress ledger requires an explicit retention/purpose decision by each controller.
+- `member_attended_at` is never set by clients, payment receipts or RSVP. A metric named confirmed attendance is shown only when the organizer has explicitly verified a visit; a separate organizer workflow may be needed. No automatic attendance, skill/rank, or association membership assignments.

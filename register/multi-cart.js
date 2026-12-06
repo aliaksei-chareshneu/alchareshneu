@@ -254,7 +254,9 @@ const values=()=>({firstName:byId('firstName').value,lastName:byId('lastName').v
 async function post(body,file){const options={method:'POST',cache:'no-store',signal:AbortSignal.timeout(30000)};
  if(file){const data=new FormData();data.append('payload',JSON.stringify(body));data.append('paymentProof',file,file.name);options.body=data;}
  else{options.headers={'Content-Type':'application/json'};options.body=JSON.stringify(body);}
- const response=await fetch(ENDPOINT,options);const payload=await response.json().catch(()=>({}));
+ const account=window.ImperionTrainingAccount;
+ const scoped=body.action==='cart_submit'?currentEvents().some(e=>account?.isTraining(e)):Boolean(body.cartToken);
+ const response=await fetch(ENDPOINT,account?.authorizeOptions(options,scoped)||options);const payload=await response.json().catch(()=>({}));
  if(!response.ok||payload.ok!==true)throw Error(payload.error||'request_failed');return payload;}
 function receiptArea(){const result=byId('result');result.hidden=false;result.replaceChildren();result.className='state success cart-receipt';result.focus({preventScroll:true});result.scrollIntoView({block:'nearest'});return result;}
 function showError(where,e){where.append(elt('p','event-state',e.message==='quote_changed'?C().priceChanged:C().error+' ('+String(e.message||'error')+')'));}
@@ -312,6 +314,12 @@ form.addEventListener('submit',async event=>{
  // A single ordinary event keeps the existing RSVP flow; multiple events
  // must all be sent together even when there are no HEMA sessions.
  if(!all.length||(all.length===1&&!isHEMA(all[0])))return;
+ const account=window.ImperionTrainingAccount, issue=account?.blocked(all,values().email);
+ if(issue){
+   event.preventDefault();event.stopImmediatePropagation();
+   const result=byId('result');result.hidden=false;result.className='state error';
+   result.textContent=account.buttonText(lang,issue);result.focus({preventScroll:true});return;
+ }
  // Existing transfer receipts and one-time legacy continuation tokens
  // must UPDATE the original RSVP rather than creating a duplicate cart.
  const legacyProof=byId('paymentProof')?.files?.length>0;
