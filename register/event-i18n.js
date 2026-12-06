@@ -6,12 +6,12 @@
  */
 (function (root) {
   'use strict';
-  // Meeting point is fixed; the actual practice surface can still vary.
+  // Exact meeting details are shared privately after confirmation, not bundled in public scripts.
   const HEMA_MEETING = Object.freeze({
-    cs: 'Sraz: Dukelská třída 157/44, Brno',
-    en: 'Meeting point: Dukelská třída 157/44, Brno',
-    ru: 'Место встречи: Dukelská třída 157/44, Брно',
-    uk: 'Місце зустрічі: Dukelská třída 157/44, Брно'
+    cs: 'Místo srazu sdělíme po potvrzení registrace.',
+    en: 'Meeting point shared privately after registration is confirmed.',
+    ru: 'Место сбора сообщим после подтверждения записи.',
+    uk: 'Місце збору повідомимо після підтвердження запису.'
   });
   const TITLES = {
   'Družina Moravy · HEMA — práce ve dvojicích (23.11.)': {
