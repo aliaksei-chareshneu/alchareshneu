@@ -88,7 +88,8 @@ const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/ja
   assert.equal(await page.evaluate(()=>Object.values(sessionStorage).some(v=>v.includes('never-store'))),false);
   if(process.env.ACCOUNT_TEST_SCREEN_DIR)await page.screenshot({path:process.env.ACCOUNT_TEST_SCREEN_DIR+'/druzina-account-'+viewport.width+'.png',fullPage:true});
   await page.locator('#book').click();
-  await page.waitForFunction(expected=>document.querySelector('#email').value===expected,email);
+  await page.waitForURL(/\/register\//);
+  await page.waitForFunction(expected=>document.querySelector('#email')?.value===expected,email);
   assert.equal(await page.locator('#email').getAttribute('readonly'),'');
   assert.equal(await page.locator('#paymentProof').getAttribute('required'),'');
   assert.equal(await page.locator('#osvcHemaSellerConsent').getAttribute('required'),'');
