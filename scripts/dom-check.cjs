@@ -35,7 +35,24 @@ if(require.main===module)(async()=>{let count=0;for(const path of ['index.html',
   const essentials=d.querySelector('.dm-hero-essentials');
   assert.ok(essentials,'key facts must remain visible');
   assert.equal(essentials.querySelectorAll('.dm-hero-key').length,4,'what / where / when / registration');
-  assert.ok(essentials.textContent.includes('18:00'),'usual start time');
+  // Dates and times must be confirmed per session, not assumed from a fixed start time.
+  const timingNote={
+   en:'Confirm the date, time and venue for each session.',
+   ru:'Проверь дату, время и площадку конкретной тренировки.',
+   cs:'Potvrďte si datum, čas a místo konkrétního tréninku.',
+   uk:'Перевір дату, час і майданчик конкретного тренування.'
+  };
+  const privateMeetingNote={
+   en:'Meeting point is shared privately after individual confirmation.',
+   ru:'Место сбора сообщается лично после подтверждения участия.',
+   cs:'Místo srazu sdělíme soukromě po individuálním potvrzení.',
+   uk:'Місце збору повідомляємо особисто після підтвердження участі.'
+  };
+  assert.equal(essentials.querySelector('[data-i18n="quick.whenNote"]')?.textContent.trim(),timingNote[lang],'per-session date/time/venue confirmation '+lang);
+  assert.equal(essentials.querySelector('[data-i18n="quick.whereNote"]')?.textContent.trim(),privateMeetingNote[lang],'private meeting-point confirmation '+lang);
+  const where=essentials.querySelector('[data-i18n="quick.whereLabel"]')?.closest('.dm-hero-key');
+  assert.ok(where,'location card present');
+  assert.equal(where.querySelectorAll('a[href]').length,0,'no public precise meeting-point link in location card');
   assert.ok(essentials.textContent.includes('48'),'advance registration 48h');
   const spoilers=[...d.querySelectorAll('.dm-accordion-shell > details.dm-disclosure')];
   assert.equal(spoilers.length,3,'three collapsed information sections');
