@@ -147,7 +147,7 @@ function render(){
  byId('eventSearchSummary')&&(byId('eventSearchSummary').textContent=Q().search);
  document.body.classList.toggle('hema-quick',currentEvents().some(isHEMA));
  resumeId.placeholder=c.id;resumeToken.placeholder=c.token;check.textContent=c.check;acceptText.textContent=c.accept;
- const all=currentEvents();list.replaceChildren();totals.replaceChildren();
+ const all=currentEvents();window.ImperionTrainingAccount?.syncSafety(all);list.replaceChildren();totals.replaceChildren();
  const countText=f.count.replace('{n}',String(all.length));if(count.textContent!==countText)count.textContent=countText;
  help.textContent=all.length===MAX?f.limit:all.length?f.selected:f.empty;
  cartNextRow.hidden=!all.length;infoDisclosure.hidden=!all.length;
@@ -337,7 +337,7 @@ form.addEventListener('submit',async event=>{
  finally{submit.disabled=false;}
 },true);
 document.querySelectorAll('input[name=age]').forEach(x=>x.addEventListener('change',render));
-resume.addEventListener('toggle',render);
+resume.addEventListener('toggle',render);byId('paymentResumeToken')?.addEventListener('input',render);
 const preSelected=byId('eventId')?.value;
 if(bookable(eventById(preSelected)))selected.add(preSelected);
 render();

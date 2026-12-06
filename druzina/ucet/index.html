@@ -5,21 +5,38 @@
 <meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://cmrknyhnnehyjpreehcf.supabase.co; img-src 'self'; base-uri 'none'; form-action 'none'; frame-src 'none'; object-src 'none'">
 <title>Osobní účet · Družina Moravy</title>
-<link rel="stylesheet" href="./account.css">
-<script defer src="../../register/member-account.js"></script><script defer src="./account.js"></script>
+<link rel="stylesheet" href="./account.css?v=20261207p">
+<script defer src="../../register/member-account.js?v=20261207p"></script><script defer src="./account.js?v=20261207p"></script>
 </head>
 <body>
 <header><nav class="wrap"><a href="../">Družina Moravy · Brno</a><div aria-label="Language"><a href="?lang=cs" data-lang="cs" lang="cs">CZ</a><a href="?lang=en" data-lang="en" lang="en">EN</a><a href="?lang=ru" data-lang="ru" lang="ru">RU</a><a href="?lang=uk" data-lang="uk" lang="uk">UA</a></div></nav></header>
 <main class="wrap"><div class="eyebrow">01 / Družina Moravy</div><h1 data-text="title">Osobní účet</h1><p class="intro" data-text="intro">Přihlášky na první i další trénink a přehled vašeho postupu.</p>
 <noscript><p>Pro osobní účet je nutný JavaScript. / JavaScript is required for your member account.</p></noscript>
 <section id="login" class="card" hidden>
-<h2 data-text="login">Přihlášení e-mailem</h2><p data-text="emailHelp">Jednorázový odkaz dorazí e-mailem. Heslo není potřeba.</p>
-<form id="magic"><label for="memberEmail" data-text="email">E-mail</label><input id="memberEmail" type="email" name="email" maxlength="254" required autocomplete="email"><button data-text="send" type="submit">Poslat přihlašovací odkaz</button></form>
-<p data-text="tab">Odkaz otevřete ve stejném prohlížeči. Po zavření této karty se znovu přihlaste.</p>
+<h2 data-text="login">Přihlášení e-mailem a heslem</h2><p data-text="emailHelp">Použijte ověřený e-mail a heslo.</p>
+<form id="memberLogin"><label for="memberEmail" data-text="email">E-mail</label><input id="memberEmail" type="email" name="email" maxlength="254" required autocomplete="username">
+<label for="memberPassword" data-auth-text="password">Heslo</label><input id="memberPassword" type="password" maxlength="72" required autocomplete="current-password">
+<button data-text="send" type="submit">Přihlásit se</button></form>
+<details id="signupBox"><summary data-auth-text="newAccount">Vytvořit účet</summary>
+<form id="memberSignup"><label for="newEmail" data-text="email">E-mail</label><input id="newEmail" type="email" maxlength="254" required autocomplete="username">
+<label for="newPassword" data-auth-text="newPassword">Heslo (minimálně 12 znaků)</label><input id="newPassword" type="password" minlength="12" maxlength="72" required autocomplete="new-password">
+<button type="submit" data-auth-text="newAccount">Vytvořit účet</button></form></details>
+<details id="recoveryRequest"><summary data-auth-text="forgot">Zapomenuté heslo</summary>
+<form id="recoverStart"><label for="recoverEmail" data-text="email">E-mail</label><input id="recoverEmail" type="email" required maxlength="254" autocomplete="username">
+<p data-auth-text="sameTab">Odkaz ze zprávy otevřete v této kartě.</p>
+<button type="submit" data-auth-text="resetRequest">Poslat odkaz pro obnovu</button></form></details>
+<form id="recoverFinish" hidden><label for="resetPassword" data-auth-text="newPassword">Heslo (minimálně 12 znaků)</label>
+<input id="resetPassword" type="password" minlength="12" maxlength="72" required autocomplete="new-password">
+<button type="submit" data-auth-text="resetConfirm">Nastavit nové heslo</button></form>
+<p data-text="tab">Po zavření této karty se znovu přihlaste.</p>
 </section>
 <section id="dashboard" hidden>
 <div class="account-bar"><p id="identity"></p><button id="logout" type="button" class="secondary" data-text="logout">Odhlásit se z této karty</button></div>
-<div class="card"><h2 data-text="nextHeading">Váš další trénink</h2><p data-text="how">Vyberte termín. U placeného tréninku přiložte bankovní PDF. Přijetí PDF není potvrzení platby ani místa.</p><a id="book" class="action" href="../../register/" data-text="book">Vybrat termín</a></div>
+<div id="memberSafety" class="card" hidden><h2 data-auth-text="safetyTitle">Než poprvé přijdete</h2>
+<p><a href="../rules/" target="_blank" rel="noopener" data-text="rules">Bezpečnost</a></p>
+<form id="memberSafetyForm"><label><input id="memberAcceptSafety" type="checkbox" required> <span data-auth-text="safetyConsent">Souhlasím s uvedenými pravidly bezpečnosti.</span></label>
+<button type="submit" data-auth-text="safetySave">Potvrdit jednou</button></form></div>
+<div id="memberNext" class="card"><h2 data-text="nextHeading">Váš další trénink</h2><p data-text="how">Vyberte termín. U placeného tréninku přiložte bankovní PDF. Přijetí PDF není potvrzení platby ani místa.</p><a id="book" class="action" href="../../register/" data-text="book">Vybrat termín</a></div>
 <section class="card"><h2 data-text="history">Moje přihlášky a účast</h2><p id="progress"></p><p data-text="verifiedOnly">Účast se započítá teprve po potvrzení trenérem.</p><ol id="myRegistrations"></ol></section>
 <details class="card"><summary data-text="claim">Připojit starší přihlášku</summary><p data-text="claimHelp">Použijte stejné jméno a e-mail jako v původní přihlášce a soukromý kód jejího stavu. Pokud kód chybí, obraťte se na pořadatele.</p>
 <form id="claimForm"><label for="claimEvent" data-text="event">ID termínu</label><input id="claimEvent" name="eventId" maxlength="100" required autocomplete="off">

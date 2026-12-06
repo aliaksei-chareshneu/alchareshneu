@@ -10,7 +10,7 @@
     ru:['Личный кабинет','Войдите по подтверждённой почте для первой и следующих тренировок.','Открыть личный кабинет','Вы продолжаете запись из личного кабинета.','Укажите подтверждённый адрес личного кабинета.'],
     uk:['Особистий кабінет','Увійдіть за підтвердженою поштою для першого й наступних тренувань.','Відкрити особистий кабінет','Ви продовжуєте запис з особистого кабінету.','Вкажіть підтверджену адресу особистого кабінету.'],
   };
-  let required=false, userEmail='', validation=null, catalogueLoaded=false, existingReceiptFor='';
+  let required=false, userEmail='', safetyAccepted=false, validation=null, catalogueLoaded=false, existingReceiptFor='';
   const read=(key)=>{try{return sessionStorage.getItem(key);}catch{return null;}};
   const write=(key,value)=>{try{if(value==null)sessionStorage.removeItem(key);else sessionStorage.setItem(key,value);return true;}catch{return false;}};
   function token(){
@@ -20,15 +20,48 @@
     }catch{}
     write(KEY,null);return '';
   }
-  function consumeCallback(){
+  function clearAuthFragment(){
     if(!location.hash)return '';
-    const params=new URLSearchParams(location.hash.slice(1));
-    if(!['access_token','error','error_code','error_description','refresh_token'].some(k=>params.has(k)))return '';
-    // Never let an auth fragment remain in address/history or be saved as a return route.
+    const p=new URLSearchParams(location.hash.slice(1));
+    if(!['access_token','error','error_code','error_description','refresh_token'].some(k=>p.has(k)))return '';
+    // Confirmation proves the mailbox only. No bearer from an email URL creates a cabinet session.
     history.replaceState(null,'',location.pathname+location.search);
-    const value=params.get('access_token')||'', ttl=Number(params.get('expires_in'));
-    if(params.get('token_type')!=='bearer'||!JWT.test(value)||value.length>4096||!Number.isFinite(ttl)||ttl<=0)return 'invalid_link';
-    return write(KEY,JSON.stringify({value,expiresAt:Date.now()+Math.min(ttl,3600)*1000}))?'':'storage_unavailable';
+    return p.has('error')||p.has('error_code')?'invalid_link':'confirmed';
+  }
+  async function signIn(email,password){
+    const data=await send('training_account_login',{email,password},false);
+    const value=data.accessToken,ttl=Number(data.expiresIn);
+    if(typeof value!=='string'||!JWT.test(value)||value.length>4096||!Number.isFinite(ttl)||ttl<=0)
+      throw Error('temporarily_unavailable');
+    if(!write(KEY,JSON.stringify({value,expiresAt:Date.now()+Math.min(ttl,3600)*1000})))
+      throw Error('storage_unavailable');
+  }
+  const RECOVERY=KEY+'-pending-recovery', RECOVERY_CODE=/^[A-Za-z0-9_-]{20,128}$/;
+  let recovery=null;
+  const base64url=bytes=>btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/g,'');
+  async function startRecovery(email){
+    const verifier=base64url(crypto.getRandomValues(new Uint8Array(32)));
+    const challenge=base64url(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier))));
+    if(!write(RECOVERY,JSON.stringify({verifier,expiresAt:Date.now()+3600000})))throw Error('storage_unavailable');
+    try{await send('training_account_recovery_start',{email,challenge},false);}
+    catch(e){write(RECOVERY,null);throw e;}
+  }
+  function consumeRecovery(){
+    const url=new URL(location.href),code=url.searchParams.get('code');
+    if(!code)return '';
+    url.searchParams.delete('code');history.replaceState(null,'',url.pathname+url.search);
+    let state;
+    try{state=JSON.parse(read(RECOVERY));}catch{}
+    write(RECOVERY,null);
+    if(!RECOVERY_CODE.test(code)||!state?.verifier||Date.now()>=state.expiresAt)return 'invalid';
+    recovery={code,verifier:state.verifier};
+    write(KEY,null);userEmail='';safetyAccepted=false;
+    return 'ready';
+  }
+  async function finishRecovery(password){
+    if(!recovery)throw Error('invalid_recovery');
+    const data=recovery;recovery=null;
+    return send('training_account_recovery_finish',{...data,password},false);
   }
   const isTraining=(event)=>event?.category==='HEMA Training'&&event?.community==='Družina Moravy';
   function authorizeOptions(options,enabled=true){
@@ -43,7 +76,7 @@
       body:JSON.stringify({action,...body}),cache:'no-store',signal:AbortSignal.timeout(20000)},auth));
     const data=await response.json().catch(()=>({}));
     if(!response.ok||data.ok!==true){
-      if(auth&&response.status===401){write(KEY,null);userEmail='';}
+      if(auth&&response.status===401){write(KEY,null);userEmail='';safetyAccepted=false;}
       throw Error(data.error||'temporarily_unavailable');
     }
     return data;
@@ -62,21 +95,36 @@
   function lastNext(){
     try{return JSON.parse(read(NEXT))||{};}catch{return {};}
   }
-  function buttonText(lang,code){return (copy[lang]||copy.cs)[code==='training_account_email_mismatch'?4:1];}
+  function buttonText(lang,code){return code==='training_account_safety_required'?hasSafetyCopy(lang,true,copy.cs[1]):(copy[lang]||copy.cs)[code==='training_account_email_mismatch'?4:1];}
   function blocked(events,email,legacy=false){
     if(!required||legacy||!events.some(isTraining))return '';
     if(!token()||!userEmail)return 'training_account_required';
-    return userEmail===String(email||'').trim().toLowerCase()?'':'training_account_email_mismatch';
+    if(userEmail!==String(email||'').trim().toLowerCase())return 'training_account_email_mismatch';
+    return safetyAccepted?'':'training_account_safety_required';
   }
   async function validate(){
     if(!token())return '';
-    if(!validation){validation=send('training_account_history').then(v=>{userEmail=v.email;return userEmail;}).catch(()=>'').finally(()=>{validation=null;});}
+    if(!validation){validation=send('training_account_history').then(v=>{userEmail=v.email;safetyAccepted=v.safetyAccepted===true;return userEmail;}).catch(()=>'').finally(()=>{validation=null;});}
     return validation;
+  }
+  function syncSafety(events){
+    const checkbox=document.getElementById('safety');
+    const age=document.querySelector('input[name=age]:checked')?.value;
+    const legacy=document.getElementById('paymentResumeToken')?.value?.trim();
+    if(!checkbox)return;
+    const reuse=!!(required&&userEmail&&safetyAccepted&&token()&&age==='adult'&&!legacy&&
+      events.length&&events.every(isTraining));
+    const box=checkbox.closest('.check');
+    if(box)box.hidden=reuse;
+    checkbox.disabled=reuse;
+    checkbox.required=!reuse;
+    if(reuse)checkbox.checked=false;
   }
   // Existing RSVP form is reused, not duplicated. No booking URL carries a token.
   function showGate(event,lang,mode){
     const form=document.getElementById('rsvpForm'), details=document.getElementById('rsvpDetails');
     if(!form||!details)return;
+    syncSafety(event?[event]:[]);
     const field=document.getElementById('email');
     let note=document.getElementById('memberTrainingGate');
     if(!note){note=document.createElement('aside');note.id='memberTrainingGate';note.className='state';note.hidden=true;details.before(note);}
@@ -85,8 +133,8 @@
     if(!show){existingReceiptFor='';if(field?.dataset.memberEmail){field.readOnly=false;delete field.dataset.memberEmail;}return;}
     const t=copy[lang]||copy.cs, link=document.createElement('a'), prompt=document.createElement('p');
     link.href=accountLink(lang,event.event_id);link.textContent=userEmail?t[0]:t[2];
-    prompt.textContent=userEmail?t[3]:t[1];note.append(prompt,link);
-    if(userEmail){
+    prompt.textContent=userEmail&&safetyAccepted?t[3]:hasSafetyCopy(lang,userEmail,t[1]);note.append(prompt,link);
+    if(userEmail&&safetyAccepted){
       details.hidden=false;
       if(field){field.value=userEmail;field.readOnly=true;field.dataset.memberEmail='true';}
     }else{
@@ -108,7 +156,13 @@
       }
     }
   }
+  function hasSafetyCopy(lang,email,fallback){
+    return email?({cs:'Nejprve v účtu potvrďte pravidla bezpečnosti.',
+      en:'First accept the safety rules in your account.',
+      ru:'Сначала подтвердите правила безопасности в кабинете.',
+      uk:'Спочатку підтвердьте правила безпеки в кабінеті.'})[lang]||fallback:fallback;
+  }
   window.ImperionTrainingAccount={API,isTraining,configure,authorizeOptions,blocked,buttonText,showGate,
-    validate,send,consumeCallback,rememberNext,lastNext,resumeParams,hasSession:()=>!!token(),
-    get configured(){return catalogueLoaded;},logout(){write(KEY,null);write(NEXT,null);userEmail='';}};
+    validate,syncSafety,send,signIn,startRecovery,consumeRecovery,finishRecovery,clearAuthFragment,rememberNext,lastNext,resumeParams,hasSession:()=>!!token(),
+    get configured(){return catalogueLoaded;},logout(){write(KEY,null);write(NEXT,null);userEmail='';safetyAccepted=false;}};
 })();

@@ -13,12 +13,18 @@ const ALLOWED_ORIGIN = 'https://aliaksei-chareshneu.github.io';
 const SERVICE_URL = Deno.env.get('SUPABASE_URL') || '';
 const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
 const PUBLIC_KEY = Deno.env.get('SUPABASE_ANON_KEY') || '';
-// Stage the controller, migration and email link/redirect before turning this on.
+// Stage the controller, migration and verified email/password flow before turning this on.
 const MEMBER_GATE = Deno.env.get('DRUZINA_ACCOUNTS_REQUIRED_ENABLED') === 'YES';
+const MEMBER_PREVIEW = Deno.env.get('DRUZINA_ACCOUNTS_PREVIEW_ENABLED') === 'YES';
 const MEMBER_REDIRECT = ALLOWED_ORIGIN + '/alchareshneu/druzina/ucet/';
-const publicAuth = SERVICE_URL && PUBLIC_KEY ? createClient(SERVICE_URL, PUBLIC_KEY, {
+const createPublicAuth = () => SERVICE_URL && PUBLIC_KEY ? createClient(SERVICE_URL, PUBLIC_KEY, {
   auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, flowType: 'implicit' },
 }).auth : null;
+async function accountAuthRequest(path:string,method:string,body:object,bearer?:string){
+  const headers:Record<string,string>={apikey:PUBLIC_KEY,'Content-Type':'application/json'};
+  if(bearer)headers.Authorization='Bearer '+bearer;
+  return fetch(SERVICE_URL+'/auth/v1/'+path,{method,headers,body:JSON.stringify(body),signal:AbortSignal.timeout(10000)});
+}
 const controller = new TextEncoder();
 const api = SERVICE_URL && SERVICE_KEY ? createClient(SERVICE_URL, SERVICE_KEY, {
   auth: { persistSession: false, autoRefreshToken: false },
@@ -291,12 +297,12 @@ Deno.serve(async (req:Request):Promise<Response>=>{
   }catch{return reply({error:'invalid_request'},400,origin);}
   let account: ReturnType<typeof resolveTrainingAccount> | undefined;
   const resolveMember = () => account ??= resolveTrainingAccount(api!.auth,req.headers.get('authorization'));
-  if (['training_account_link','training_account_history','training_account_claim'].includes(String(body.action||''))) {
+  if (['training_account_login','training_account_signup','training_account_history','training_account_claim','training_account_accept_safety','training_account_recovery_start','training_account_recovery_finish'].includes(String(body.action||''))) {
     const ip=String(req.headers.get('cf-connecting-ip')||req.headers.get('x-real-ip')||
       req.headers.get('x-forwarded-for')||'').split(',')[0].trim().slice(0,100);
     return await handleTrainingAccount(body,{
       api,allow,resolve:resolveMember,reply:(json:object,status:number)=>reply(json,status,origin),
-      publicAuth,redirectTo:MEMBER_REDIRECT,enabled:MEMBER_GATE,ip,tokenHash,safeName});
+      publicAuth:body.action==='training_account_login'||body.action==='training_account_signup'?createPublicAuth():null,redirectTo:MEMBER_REDIRECT,authRequest:SERVICE_URL&&PUBLIC_KEY?accountAuthRequest:null,enabled:MEMBER_GATE||MEMBER_PREVIEW,ip,tokenHash,safeName});
   }
   if (body.website) return reply({ok:true,status:'RECEIVED'},200,origin); // anti-bot honeypot
   // Multi-event carts reuse the same private RSVP endpoint and service-role security envelope.
@@ -329,8 +335,8 @@ Deno.serve(async (req:Request):Promise<Response>=>{
     if(error)return reply({error:'temporarily_unavailable'},503,origin);
     if(!data)return reply({error:'invalid_payment_code'},400,origin);
     if(MEMBER_GATE&&(data as any).member_user_id){
-      const error=trainingAccountError(await resolveMember(),email,(data as any).member_user_id);
-      if(error)return reply({error},error==='training_account_email_mismatch'?403:401,origin);
+      const error=trainingAccountError(await resolveMember(),email,(data as any).member_user_id,false);
+      if(error)return reply({error},error==='training_account_required'?401:403,origin);
     }
     return reply({ok:true,paymentEvidenceStatus:data.payment_evidence_status,
       bankVerified:!!data.bank_verified_at,
@@ -415,7 +421,6 @@ Deno.serve(async (req:Request):Promise<Response>=>{
     v.eventId=text(body.eventId,100);
     if (!/^[A-Za-z0-9-]{2,100}$/.test(v.eventId)) throw new Error('event');
     if (age==='under18' && (v.guardianName||'').length<3) throw new Error('guardian');
-    if (body.safety!==true) throw new Error('safety');
     if (age==='under18') v.photo='NO';
   } catch {return reply({error:'please_check_required_fields'},400,origin);}
   if (!registrationStillOpen(v.eventId)) return reply({error:'event_not_available'},400,origin);
@@ -436,9 +441,11 @@ Deno.serve(async (req:Request):Promise<Response>=>{
   if(MEMBER_GATE&&isMemberTraining(event)&&!resumeToken&&['submit','new_hema_proof'].includes(action)){
     const member=await resolveMember();
     const error=trainingAccountError(member,v.email);
-    if(error)return reply({error},error==='training_account_email_mismatch'?403:401,origin);
+    if(error)return reply({error},error==='training_account_required'?401:403,origin);
     memberId=member!.id;
   }
+  if(body.safety!==true&&!(memberId&&v.age==='adult'))
+    return reply({error:'please_check_required_fields'},400,origin);
   const ip=String(req.headers.get('cf-connecting-ip')||req.headers.get('x-real-ip')||
     req.headers.get('x-forwarded-for')||'').split(',')[0].trim().slice(0,100);
   if (ip && !(await allow('ip',ip,12))) return reply({error:'too_many_requests'},429,origin);
@@ -537,8 +544,8 @@ Deno.serve(async (req:Request):Promise<Response>=>{
     if(lookup.error)return reply({error:'temporarily_unavailable'},503,origin);
     if(!lookup.data?.id)return reply({error:'invalid_payment_code'},400,origin);
     if(MEMBER_GATE&&(lookup.data as any).member_user_id){
-      const error=trainingAccountError(await resolveMember(),v.email,(lookup.data as any).member_user_id);
-      if(error)return reply({error},error==='training_account_email_mismatch'?403:401,origin);
+      const error=trainingAccountError(await resolveMember(),v.email,(lookup.data as any).member_user_id,false);
+      if(error)return reply({error},error==='training_account_required'?401:403,origin);
     }
     const vs=String(lookup.data.payment_variable_symbol||'');
     // Legacy UUID-message-only quotes cannot safely auto-match a Fio VS.

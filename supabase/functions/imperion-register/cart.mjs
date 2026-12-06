@@ -22,7 +22,7 @@ export async function handleCart(body, proof, req, d) {
     let buyer, entries;
     try {
       if (!Array.isArray(body.eventIds) || body.eventIds.length<1 || body.eventIds.length>8 ||
-          new Set(body.eventIds).size!==body.eventIds.length || body.safety!==true)
+          new Set(body.eventIds).size!==body.eventIds.length)
         throw Error('invalid_cart');
       if (!body.eventIds.every(id=>typeof id==='string'&&/^[A-Za-z0-9-]{2,100}$/.test(id)))
         throw Error('invalid_event');
@@ -49,6 +49,7 @@ export async function handleCart(body, proof, req, d) {
     } catch {return answer({error:'please_check_required_fields'},400);}
     if (originIp && !(await allow('cart_ip',originIp,10)))
       return answer({error:'too_many_requests'},429);
+    let reuseSafety=false;
     if(d.memberGate){
       // Never trust a client-supplied category, controller or member UUID.
       const eventRows=await api.from('imperion_rsvp_events').select('event_id,community,category,price_czk')
@@ -58,14 +59,16 @@ export async function handleCart(body, proof, req, d) {
       buyer.memberGate=true;
       if(eventRows.data.some(isMemberTraining)){
         const member=await d.resolveMember(),error=trainingAccountError(member,buyer.email);
-        if(error)return answer({error},error==='training_account_email_mismatch'?403:401);
+        if(error)return answer({error},error==='training_account_required'?401:403);
         buyer.memberUserId=member.id;
+        reuseSafety=buyer.age==='adult'&&eventRows.data.every(isMemberTraining);
         // The current paid training intake is one event + atomic uploaded PDF.
         // Old carts may be resumed below; do not create a code-only paid reservation.
         if(buyer.rsvp!=='NO'&&eventRows.data.some(e=>isMemberTraining(e)&&Number(e.price_czk)>0))
           return answer({error:'payment_pdf_required'},400);
       }
     }
+    if(body.safety!==true&&!reuseSafety)return answer({error:'please_check_required_fields'},400);
     if (!(await allow('cart_email',buyer.email,5)))
       return answer({error:'too_many_requests'},429);
     const cartToken = generateResumeToken();
@@ -112,8 +115,8 @@ export async function handleCart(body, proof, req, d) {
     if(owned.data?.length){
       const member=await d.resolveMember();
       for(const row of owned.data){
-        const error=trainingAccountError(member,email,row.member_user_id);
-        if(error)return answer({error},error==='training_account_email_mismatch'?403:401);
+        const error=trainingAccountError(member,email,row.member_user_id,false);
+        if(error)return answer({error},error==='training_account_required'?401:403);
       }
     }
   }

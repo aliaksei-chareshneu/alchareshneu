@@ -24,15 +24,16 @@ const payload={
  eventId:id,firstName:'Tester',lastName:'Example',email:testEmail,phone:'123456789',ageGroup:'adult',
  rsvp:'YES',photo:'NO',language:'en',safety:true,proofRecipient:'OSVC',osvcSellerConsent:true,
 };
-function authUser(id,email,verified=true){
- return {id,email,email_confirmed_at:verified?'2026-01-02T03:04:05Z':null,is_anonymous:false};
+function authUser(id,email,verified=true,accepted=true){
+ return {id,email,email_confirmed_at:verified?'2026-01-02T03:04:05Z':null,is_anonymous:false,
+  app_metadata:accepted?{druzina_safety_version:'2026-10-25-v1',druzina_safety_at:'2026-01-02T03:04:05Z'}:{}};
 }
 function receipt(i,tag){
  return {id:i,event_id:id,first_name:'Tester',last_name:'Example',email:testEmail,rsvp_status:'YES',
   member_user_id:tag,payment_evidence_status:'PROOF_RECEIVED',data_controller:personal,
   created_at:'2010-01-02',retention_until:'2099-04-15T00:00:00Z',payment_pdf_path:'private',guardian_phone:'private',photo_choice:'NO'};
 }
-async function harness(gate=true) {
+async function harness(gate=true,accepted=true,preview=false) {
  const A=await getAccount(), C=await getCart();
  const rows={}, uploads=new Set(), sent=[], entries=[];
  rows.imperion_rsvp_events=[fixture,{...fixture,event_id:free,price_czk:0,data_controller:association},
@@ -71,11 +72,14 @@ async function harness(gate=true) {
    then(resolve,reject){return done(false).then(resolve,reject);},
   };
  }
+ const users={[owner]:authUser(owner,testEmail,true,accepted),[other]:authUser(other,'other@example.test')};
+ const updates=[],authCalls=[];
+ let recoveryUsed=false;
  const api={
   from:query,
   auth:{getUser:async token=>({
-   data:{user:token===verified?authUser(owner,testEmail):token===anyone?authUser(other,'other@example.test'):null},
-   error:null})},
+   data:{user:token===verified?users[owner]:token===anyone?users[other]:null},
+   error:null}),admin:{updateUserById:async (id,{app_metadata})=>{updates.push(id);users[id].app_metadata={...users[id].app_metadata,...app_metadata};return {data:{user:users[id]}};}}},
   rpc:async (name,args)=>{
    if(name==='imperion_rsvp_allow')return {data:true};
    if(name!=='imperion_rsvp_cart_create')return {data:true};
@@ -85,10 +89,29 @@ async function harness(gate=true) {
   storage:{from(){return {async upload(path){uploads.add(path);return {};},async remove(paths){paths.forEach(p=>uploads.delete(p));}};}},
  };
  let serve;
- const env={SUPABASE_URL:'https://example.test',SUPABASE_SERVICE_ROLE_KEY:'fixture-only',SUPABASE_ANON_KEY:'fixture-only-public',DRUZINA_ACCOUNTS_REQUIRED_ENABLED:gate?'YES':'NO'};
+ const env={SUPABASE_URL:'https://example.test',SUPABASE_SERVICE_ROLE_KEY:'fixture-only',SUPABASE_ANON_KEY:'fixture-only-public',DRUZINA_ACCOUNTS_REQUIRED_ENABLED:gate?'YES':'NO',DRUZINA_ACCOUNTS_PREVIEW_ENABLED:preview?'YES':'NO'};
  const globals={
-  ...A,...C,verifiedBankIban:()=>null,createTrainingSpd:()=>null,inspectPaymentPdf:()=>null,crypto,btoa,TextEncoder,TextDecoder,File,Response,Request,Headers,Date,JSON,Uint8Array,
-  createClient:(_url,key)=>key===env.SUPABASE_ANON_KEY?{auth:{signInWithOtp:async request=>{sent.push(request);return {error:null};}}}:api,
+  ...A,...C,verifiedBankIban:()=>null,createTrainingSpd:()=>null,inspectPaymentPdf:()=>null,crypto,btoa,TextEncoder,TextDecoder,File,Response,Request,Headers,AbortSignal,Date,JSON,Uint8Array,
+  createClient:(_url,key)=>key===env.SUPABASE_ANON_KEY?{auth:{
+   signUp:async request=>{sent.push(request);return {data:{session:request.email==='autoconfirm@example.test'?{}:null},error:null};},
+   signInWithPassword:async ({email,password})=>password==='fixture-password'&&email===testEmail?
+    {data:{user:users[owner],session:{access_token:verified,refresh_token:'never-return',expires_in:900}}}:
+     password==='fixture-password'&&email==='unconfirmed@example.test'?
+      {data:{user:authUser(other,email,false),session:{access_token:anyone,expires_in:900}}}:
+      {error:{status:400,code:'invalid_credentials'}},
+  }}:api,
+  fetch:async (url,options)=>{
+   const u=new URL(url),body=JSON.parse(options.body); authCalls.push({url:u,body,headers:options.headers,method:options.method});
+   if(u.pathname.endsWith('/recover'))return Response.json({});
+   if(u.searchParams.get('grant_type')==='pkce'){
+    if(recoveryUsed||body.auth_code!=='x'.repeat(36)||body.code_verifier!=='v'.repeat(43))
+     return Response.json({error:'invalid_grant'},{status:400});
+    recoveryUsed=true;
+    return Response.json({access_token:verified,refresh_token:'never-return',user:users[owner]});
+   }
+   if(u.pathname.endsWith('/user')&&options.method==='PUT'&&options.headers.Authorization==='Bearer '+verified){return Response.json({id:owner});}
+   return Response.json({error:'unknown'},{status:400});
+  },
   Deno:{env:{get:k=>env[k]},serve:f=>{serve=f;}},
  };
  vm.runInNewContext(code,globals);
@@ -102,7 +125,7 @@ async function harness(gate=true) {
   const res=await serve(new Request(origin+'/fixture',{method:'POST',headers,body}));
   return {...await res.json(),status:res.status};
  }
- return {post,rows,uploads,sent,entries,hash,serve};
+ return {post,rows,uploads,sent,entries,hash,serve,updates,authCalls};
 }
 function pdf(marker){return new File(['%PDF-1.4\n'+marker.repeat(200)+'\n%%EOF'],'fixture.pdf',{type:'application/pdf'});}
 test('strict authenticated user lookup, confirmed email, never trust a bearer payload alone',async()=>{
@@ -111,7 +134,7 @@ test('strict authenticated user lookup, confirmed email, never trust a bearer pa
   return {data:{user:authUser(owner,' TEST@EXAMPLE.TEST ')}};}};
  assert.equal(await A.resolveTrainingAccount(auth,'Bearer raw'),null);
  assert.equal(queried,0);
- assert.deepEqual(await A.resolveTrainingAccount(auth,'Bearer '+verified),{id:owner,email:testEmail});
+ assert.deepEqual(await A.resolveTrainingAccount(auth,'Bearer '+verified),{id:owner,email:testEmail,safetyVersion:'2026-10-25-v1'});
  assert.equal(A.trainingAccountError({id:owner,email:testEmail},'other@example.test'),'training_account_email_mismatch');
  assert.equal(A.trainingAccountError({id:owner,email:testEmail},testEmail,other),'training_account_required');
  assert.equal(await A.resolveTrainingAccount({getUser:async()=>({data:{user:authUser(owner,testEmail,false)}})},'Bearer '+verified),null);
@@ -188,14 +211,66 @@ test('legacy records are not auto-claimed; matching email plus event, names and 
 });
 test('fixed callback and reversible rollout are not configurable through browser request',async()=>{
  const h=await harness();
- assert.equal((await h.post({action:'training_account_link',email:testEmail,redirectTo:'https://example.com/'})).status,200);
+ assert.equal((await h.post({action:'training_account_signup',email:testEmail,password:'fixture-password',redirectTo:'https://example.com/'})).status,200);
  assert.equal(h.sent[0].options.emailRedirectTo,origin+'/alchareshneu/druzina/ucet/');
  const get=await h.serve(new Request(origin+'/fixture'));
  assert.equal((await get.json()).trainingAccountRequired,true);
  const off=await harness(false);
- assert.equal((await off.post({action:'training_account_link',email:testEmail})).status,503);
+ assert.equal((await off.post({action:'training_account_signup',email:testEmail,password:'fixture-password'})).status,503);
  assert.equal((await off.post({...payload,eventId:free})).status,200);
  assert.equal(off.rows.imperion_rsvp_submissions[0].member_user_id,undefined);
+});
+test('independent auth preview never changes old booking enforcement',async()=>{
+ const h=await harness(false,true,true);
+ assert.equal((await h.post({action:'training_account_login',email:testEmail,password:'fixture-password'})).ok,true);
+ assert.equal((await (await h.serve(new Request(origin+'/fixture'))).json()).trainingAccountRequired,false);
+ assert.equal((await h.post({...payload,eventId:free})).status,200);
+});
+test('verified password login only; refresh token stays server-side; unconfirmed denied',async()=>{
+ const h=await harness();
+ const b={action:'training_account_login',email:testEmail,password:'fixture-password'};
+ const r=await h.post(b);
+ assert.deepEqual(r,{ok:true,status:200,accessToken:verified,expiresIn:900});
+ assert.match(JSON.stringify(r),/valid.member.mock/);
+ assert.doesNotMatch(JSON.stringify(r),/refresh|never-return|fixture-password/);
+ assert.equal((await h.post({...b,password:'wrong'})).error,'invalid_credentials');
+ assert.equal((await h.post({...b,email:'unconfirmed@example.test'})).status,401);
+ const signup={...b,action:'training_account_signup'};
+ assert.equal((await h.post({...signup,email:'autoconfirm@example.test'})).status,503);
+ assert.equal((await h.post({...signup,password:'too-short'})).status,400);
+});
+test('versioned acceptance cannot be forged, adult may reuse it but mixed and guardian requirements remain',async()=>{
+ const h=await harness(true,false);
+ const accept={action:'training_account_accept_safety',accepted:true,version:'2026-10-25-v1',memberUserId:other};
+ assert.equal((await h.post(accept)).status,401);
+ assert.equal((await h.post({...accept,version:'old'},verified)).status,400);
+ assert.equal((await h.post({action:'training_account_history'},verified)).safetyAccepted,false);
+ assert.equal((await h.post({...payload,eventId:free},verified)).error,'training_account_safety_required');
+ assert.equal((await h.post(accept,verified)).safetyAccepted,true);
+ assert.equal((await h.post(accept,verified)).status,200);
+ assert.deepEqual(h.updates,[owner]);
+ assert.equal((await h.post({action:'training_account_history'},verified)).safetyAccepted,true);
+ assert.equal((await h.post({...payload,eventId:free,safety:false},verified)).status,200);
+ assert.equal((await h.post({...payload,eventId:walk,safety:false},verified)).status,400);
+ assert.equal((await h.post({...payload,eventId:free,safety:false,ageGroup:'under18',guardianName:'Test Parent',guardianPhone:'123456789'},verified)).status,400);
+ assert.equal((await h.post({...payload,eventIds:[walk,free],action:'cart_submit',safety:false},verified)).status,400);
+});
+test('password recovery requires browser PKCE proof, fixed redirect and a one-use code',async()=>{
+ const h=await harness();
+ assert.equal((await h.post({action:'training_account_recovery_start',email:testEmail,challenge:'z'.repeat(43),redirectTo:'https://example.com/'})).status,200);
+ assert.equal(h.authCalls[0].url.searchParams.get('redirect_to'),origin+'/alchareshneu/druzina/ucet/');
+ assert.equal(h.authCalls[0].headers.Authorization,undefined);
+ assert.equal(h.authCalls[0].body.code_challenge_method,'s256');
+ const request={action:'training_account_recovery_finish',code:'x'.repeat(36),verifier:'v'.repeat(43),password:'a-new-fixture-password'};
+ assert.equal((await h.post({...request,verifier:'w'.repeat(43)},verified)).error,'invalid_recovery');
+ assert.equal(h.authCalls.length,2);
+ const result=await h.post(request,anyone);
+ assert.equal(result.ok,true);
+ assert.doesNotMatch(JSON.stringify(result),/refresh|never-return|valid.member.mock|password/);
+ assert.equal(h.authCalls.at(-1).method,'PUT');
+ assert.equal(h.authCalls.at(-1).headers.Authorization,'Bearer '+verified);
+ assert.equal((await h.post(request)).error,'invalid_recovery');
+ assert.equal(h.authCalls.filter(x=>x.method==='PUT').length,1);
 });
 test('frontend localizations use one canonical protected form; staged SQL is additive and server-only',()=>{
  for(const page of ['register/index.html','register/en/index.html','register/ru/index.html','register/uk/index.html']){
