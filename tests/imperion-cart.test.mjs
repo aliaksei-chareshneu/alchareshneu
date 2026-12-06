@@ -96,3 +96,23 @@ test('minor photo/update opt-ins are suppressed even when requested',async()=>{
  assert.equal(writes[0][1].p_cart.photo,'NO');
  assert.equal(writes[0][1].p_cart.futureUpdates,false);
 });
+
+test('TV scope rejects a mixed, absent or unavailable catalog before cart RPC',async()=>{
+ const rows=base.eventIds.map(event_id=>({event_id,community:'Družina Moravy',data_controller:'Družina Moravy, z. s.'}));
+ const cases=[
+  {rows,expected:200,writes:1},
+  {rows:[rows[0],{...rows[1],data_controller:'Aliaksei Chareshneu (OSVČ)'}],expected:400,writes:0},
+  {rows:[rows[0],{...rows[1],community:'BrnoWalkers'}],expected:400,writes:0},
+  {rows:[rows[0]],expected:400,writes:0},
+  {rows:null,error:{message:'fixture error'},expected:503,writes:0}
+ ];
+ for(const item of cases){
+  const {d,writes}=deps();
+  const chain={select:()=>chain,in:()=>chain,eq:()=>chain,gt:async()=>({data:item.rows,error:item.error||null})};
+  d.api.from=name=>{assert.equal(name,'imperion_rsvp_events');return chain;};
+  const out=await handleCart({...base,utmCampaign:'ct_dobre_rano_20261201'},null,req,d);
+  assert.equal(out.status,item.expected);
+  assert.equal(writes.length,item.writes);
+  if(out.status===200){assert.equal(out.body.confirmed,false);assert.equal(out.body.bankVerified,false);}
+ }
+});

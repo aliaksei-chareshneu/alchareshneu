@@ -248,7 +248,8 @@ const values=()=>({firstName:byId('firstName').value,lastName:byId('lastName').v
  rsvp:document.querySelector('input[name=rsvp]:checked')?.value,
  safety:byId('safety').checked,photo:byId('photo')?.checked?'YES':'NO',futureUpdates:!!byId('future')?.checked,language:lang(),website:byId('website').value,
  discoverySource:byId('discoverySource').value,
- utmSource:new URLSearchParams(location.search).get('utm_source')||'',
+ registrationScope:new URLSearchParams(location.search).get('scope')==='druzina'?'druzina':'',
+ utmSource:new URLSearchParams(location.search).get('utm_source')||new URLSearchParams(location.search).get('src')||'',
  utmMedium:new URLSearchParams(location.search).get('utm_medium')||'',
  utmCampaign:new URLSearchParams(location.search).get('utm_campaign')||''});
 async function post(body,file){const options={method:'POST',cache:'no-store',signal:AbortSignal.timeout(30000)};

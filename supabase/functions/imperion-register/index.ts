@@ -7,6 +7,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2.112.3';
 import { verifiedBankIban, createTrainingSpd } from './training-qr.mjs';
 import { inspectPaymentPdf } from './payment-pdf-review.mjs';
 import { handleCart } from './cart.mjs';
+import { requiresDruzinaScope, isDruzinaEvent } from './druzina-scope.mjs';
 
 const ALLOWED_ORIGIN = 'https://aliaksei-chareshneu.github.io';
 const SERVICE_URL = Deno.env.get('SUPABASE_URL') || '';
@@ -61,7 +62,7 @@ function safeEnum(v: unknown, allowed: readonly string[]): string {
 // Participant-reported first discovery is optional and never a marketing opt-in.
 // Campaign codes are short ASCII tokens: no URLs, IP addresses, emails or click IDs.
 const DISCOVERY_CHOICES=['FACEBOOK','INSTAGRAM','WHATSAPP','TELEGRAM','FRIEND',
-  'GOTOBRNO','IS_MUNI','SPOLEK_MUNI','OTHER_SITE','OTHER'] as const;
+  'GOTOBRNO','IS_MUNI','SPOLEK_MUNI','OTHER_SITE','CESKA_TELEVIZE','OTHER'] as const;
 function discoveryCode(v:unknown):string|null {
   const s=text(v,30).toUpperCase();
   return DISCOVERY_CHOICES.includes(s as typeof DISCOVERY_CHOICES[number])?s:null;
@@ -406,6 +407,7 @@ Deno.serve(async (req:Request):Promise<Response>=>{
     .gt('begins_at',new Date().toISOString()).maybeSingle();
   if (eventError) return reply({error:'temporarily_unavailable'},503,origin);
   if (!event) return reply({error:'event_not_available'},400,origin);
+  if(requiresDruzinaScope(body)&&!isDruzinaEvent(event))return reply({error:'event_not_available'},400,origin);
   if (event.contact_activity && !/\/druzina\/(safety|rules)\//.test(String(event.rules_url)))
     return reply({error:'event_not_available'},400,origin);
   const ip=String(req.headers.get('cf-connecting-ip')||req.headers.get('x-real-ip')||

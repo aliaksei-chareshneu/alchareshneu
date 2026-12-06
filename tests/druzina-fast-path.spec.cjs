@@ -59,7 +59,7 @@ for(const lang of languages){
   await expect(page.locator('#druzina h1')).toHaveText(labels[lang].headline);
   await expect(page.locator('#druzina .dm-hero-deck')).toContainText(labels[lang].value);
   await expect(page.locator('#druzina .dm-v2-primary')).toContainText(labels[lang].cta);
-  await expect(page.locator('#druzina .dm-v2-primary')).toHaveAttribute('href','../register/?lang='+lang);
+  await expect(page.locator('#druzina .dm-v2-primary')).toHaveAttribute('href','../register/?lang='+lang+'&scope=druzina');
   await expect(page.locator('#druzina .dm-v2-secondary')).toHaveAttribute('href','../register/?lang='+lang);
   await expect(page.locator('.dm-v2-announcements')).not.toHaveAttribute('open','');
   await expect(page.locator('#dm-visitor-hub [data-hub-lang="'+lang+'"]')).toBeVisible();
@@ -294,3 +294,33 @@ test('Homepage exposes the direct canonical link in all four languages',async({p
   await expect(page.locator('.dm-root-fast-entry a:visible')).toHaveAttribute('href','register/?lang='+lang);
  }
 });
+
+for(const width of [360,390,412]){
+ test('CT mobile landing preserves tags and excludes other controllers '+width,async({page})=>{
+  await page.setViewportSize({width,height:844});
+  const association=mockEvent();
+  const outside={...association,event_id:'PUB-OSVC-20300101',data_controller:'Aliaksei Chareshneu (OSVČ)'};
+  const closed={...association,event_id:'PUB-HEMA-20300102',is_open:false,registration_mode:'PLANNED'};
+  await page.route('**/functions/v1/imperion-register',async route=>{
+   if(route.request().method()!=='GET')throw Error('Unexpected POST during mobile scope test');
+   await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({events:[association,outside,closed]})});
+  });
+  await page.goto('/druzina/start/?lang=cs&utm_source=ceska_televize&utm_medium=tv&utm_campaign=ct_dobre_rano_20261201');
+  const cta=page.locator('#introCta');
+  await expect(cta).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+  const link=new URL(await cta.getAttribute('href'),page.url());
+  expect(link.searchParams.get('scope')).toBe('druzina');
+  expect(link.searchParams.get('utm_source')).toBe('ceska_televize');
+  expect(link.searchParams.get('utm_medium')).toBe('tv');
+  expect(link.searchParams.get('utm_campaign')).toBe('ct_dobre_rano_20261201');
+  await cta.click();
+  await expect(page.locator('#rsvpForm')).toBeVisible();
+  await expect(page.locator('#eventId option[value="'+ID+'"]')).toHaveCount(1);
+  await expect(page.locator('#eventId option[value="PUB-OSVC-20300101"]')).toHaveCount(0);
+  await expect(page.locator('#eventId option[value="PUB-HEMA-20300102"]')).toHaveCount(0);
+  await expect(page.locator('#discoverySource option[value="CESKA_TELEVIZE"]')).toHaveCount(1);
+  await expect(page.locator('#photo')).not.toBeChecked();
+  await expect(page.locator('#future')).not.toBeChecked();
+ });
+}
