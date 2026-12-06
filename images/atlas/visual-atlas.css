@@ -1,0 +1,84 @@
+/* Scoped decorative covers. Shared utility forms and documentary imagery are unchanged. */
+body [data-hero-atlas][data-hero-atlas] {
+  background-image: linear-gradient(90deg, #08131cec 0%, #09151edb 46%, #0a162389 100%), var(--atlas-image);
+  background-repeat: no-repeat;
+  background-size: cover;
+  background-position: center, center 43%;
+}
+body [data-hero-atlas="a01"][data-hero-atlas] {
+  background-image: linear-gradient(95deg, #0b1729ee 0%, #0b1729b3 58%, #0b172960 100%), var(--atlas-image);
+}
+body main[data-hero-atlas="a06"][data-hero-atlas] {
+  background-size: 100% auto, 100% auto;
+  background-position: center top;
+}
+body :is(#academy, #walkers, #druzina)[data-hero-atlas][data-hero-atlas] {
+  background-image: none; /* Existing decorative picture loads one responsive asset. */
+}
+body[data-imperion-design] [data-hero-atlas] .hero-visuals:has(.atlas-scene-image) {
+  opacity: 1;
+  mix-blend-mode: normal;
+}
+body [data-hero-atlas] .hero-visuals .atlas-scene-image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  max-width: 100%;
+  height: 100%;
+  opacity: 1;
+  object-position: center 32%;
+}
+body [data-hero-atlas="d01"] .hero-visuals .atlas-scene-image { object-position: center 31%; }
+body[data-imperion-design] [data-hero-atlas] .hero-visuals:has(.atlas-scene-image) .hero-scrim {
+  background: linear-gradient(90deg, #08131cef 0%, #09151edf 36%, #0a162380 68%, #0a162325 100%),
+              linear-gradient(0deg,#08131c91,transparent 42%);
+}
+body [data-hero-atlas="d04"] > .sky { opacity: .25; }
+@media (max-width: 760px) {
+  body [data-hero-atlas][data-hero-atlas] {
+    background-image: linear-gradient(90deg, #08131ce9 0%, #0a1623bd 100%), var(--atlas-image);
+  }
+  body[data-imperion-design] [data-hero-atlas] .hero-visuals:has(.atlas-scene-image) .hero-scrim {
+    background: linear-gradient(180deg, #08131cee 0%, #09151eda 65%, #0a1623c5 100%);
+  }
+  body[data-imperion-design] :is(#walkers, #druzina)[data-hero-atlas] .hero-visuals:has(.atlas-scene-image) .hero-scrim {
+    background: linear-gradient(180deg, transparent 56%, #08131ca6 100%);
+  }
+  body :is(#walkers, #druzina)[data-hero-atlas] .hero-visuals .atlas-scene-image { object-position: center 30%; }
+}
+@media (forced-colors: active) {
+  body [data-hero-atlas][data-hero-atlas] { background-image: none !important; }
+  body [data-hero-atlas] .hero-visuals:has(.atlas-scene-image) { visibility: hidden; }
+}
+[data-hero-atlas="a01"] { --atlas-image: url("aliaksei/01-brno-hero.webp"); }
+[data-hero-atlas="a02"] { --atlas-image: url("aliaksei/02-start-crossroads.webp"); }
+[data-hero-atlas="a03"] { --atlas-image: url("aliaksei/03-academy.webp"); }
+[data-hero-atlas="a05"] { --atlas-image: url("aliaksei/05-business.webp"); }
+[data-hero-atlas="a06"] { --atlas-image: url("aliaksei/06-brno-stories.webp"); }
+[data-hero-atlas="a08"] { --atlas-image: url("aliaksei/08-shop.webp"); }
+[data-hero-atlas="a09"] { --atlas-image: url("aliaksei/09-ideas.webp"); }
+[data-hero-atlas="a10"] { --atlas-image: url("aliaksei/10-about.webp"); }
+[data-hero-atlas="a11"] { --atlas-image: url("aliaksei/11-partners.webp"); }
+[data-hero-atlas="d01"] { --atlas-image: url("druzina/01-river-home.webp"); }
+[data-hero-atlas="d02"] { --atlas-image: url("druzina/02-gate-join-login.webp"); }
+[data-hero-atlas="d04"] { --atlas-image: url("druzina/04-map-path-ranks.webp"); }
+[data-hero-atlas="d07"] { --atlas-image: url("druzina/07-chronicle-news-patrons.webp"); }
+[data-hero-atlas="d08"] { --atlas-image: url("druzina/08-rampart-teambuilding.webp"); }
+[data-hero-atlas="d09"] { --atlas-image: url("druzina/DM-09-arsenal.webp"); }
+@media (max-width: 760px) {
+  [data-hero-atlas="a01"] { --atlas-image: url("aliaksei/01-brno-hero-phone.webp"); }
+  [data-hero-atlas="a02"] { --atlas-image: url("aliaksei/02-start-crossroads-phone.webp"); }
+  [data-hero-atlas="a03"] { --atlas-image: url("aliaksei/03-academy-phone.webp"); }
+  [data-hero-atlas="a05"] { --atlas-image: url("aliaksei/05-business-phone.webp"); }
+  [data-hero-atlas="a06"] { --atlas-image: url("aliaksei/06-brno-stories-phone.webp"); }
+  [data-hero-atlas="a08"] { --atlas-image: url("aliaksei/08-shop-phone.webp"); }
+  [data-hero-atlas="a09"] { --atlas-image: url("aliaksei/09-ideas-phone.webp"); }
+  [data-hero-atlas="a10"] { --atlas-image: url("aliaksei/10-about-phone.webp"); }
+  [data-hero-atlas="a11"] { --atlas-image: url("aliaksei/11-partners-phone.webp"); }
+  [data-hero-atlas="d01"] { --atlas-image: url("druzina/01-river-home-phone.webp"); }
+  [data-hero-atlas="d02"] { --atlas-image: url("druzina/02-gate-join-login-phone.webp"); }
+  [data-hero-atlas="d04"] { --atlas-image: url("druzina/04-map-path-ranks-phone.webp"); }
+  [data-hero-atlas="d07"] { --atlas-image: url("druzina/07-chronicle-news-patrons-phone.webp"); }
+  [data-hero-atlas="d08"] { --atlas-image: url("druzina/08-rampart-teambuilding-phone.webp"); }
+  [data-hero-atlas="d09"] { --atlas-image: url("druzina/DM-09-arsenal-phone.webp"); }
+}

@@ -111,6 +111,7 @@ html[lang="cs"] #dm-team-experience [data-dm-offer-lang="cs"],html[lang="en"] #d
 <script src="../site-calendar-policy.js?v=20261113c" defer></script>
 <script src="../site-clarity-pages.js?v=20261113c" defer></script>
 <link rel="stylesheet" href="../visual-first.css?v=20261116a">
+<link rel="stylesheet" href="../images/atlas/visual-atlas.css?v=20261206a">
 </head>
 <body class="quest-site dm-ux-home" data-imperion-scope="shared" data-imperion-design="druzina">
 <a class="skip-link" href="#page-content" data-exp="skip">Skip to content</a>
@@ -150,20 +151,13 @@ html[lang="cs"] #dm-team-experience [data-dm-offer-lang="cs"],html[lang="en"] #d
 
 
 
-<section class="hero" id="druzina">
-    <!-- CHARACTER HERO ART — "the Knight" — kept in sync with the
-         matching block on the main index.html druzina hero. The ember
-         canvas below was previously inert on THIS page specifically —
-         the markup existed but no script here ever drew to it (the
-         particle JS only lived in the big index.html). Now wired up,
-         see initDruzinaEmbers() near the end of this page's inline
-         script, just before the closing body tag. -->
+<section data-hero-atlas="d01" class="hero" id="druzina">
     <div class="hero-visuals hero-visuals-druzina" aria-hidden="true">
       <div class="hero-visuals-druzina__scene">
         <picture>
-          <source srcset="../images/hero-knight.webp" type="image/webp">
-          <img class="hero-photo hero-photo--kenburns hero-photo--knight"
-               src="../images/hero-knight.jpg" alt="" loading="eager" fetchpriority="high">
+          <source media="(max-width: 760px)" srcset="../images/atlas/druzina/01-river-home-phone.webp" type="image/webp">
+          <img class="hero-photo hero-photo--knight atlas-scene-image"
+               src="../images/atlas/druzina/01-river-home.webp" alt="" width="1536" height="1024" loading="eager" decoding="async">
         </picture>
         <div class="hero-scrim"></div>
       </div>
