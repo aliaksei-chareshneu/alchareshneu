@@ -85,14 +85,14 @@ const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/ja
   await page.locator('#newEmail').fill(email);
   await page.locator('#newPassword').fill('fixture-password');
   await page.locator('#memberSignup button').click();
-  await page.waitForFunction(()=>document.querySelector('#message')?.textContent.length>5);
+  await page.locator('#message').filter({hasText:/\S.{4,}/}).waitFor();
   assert.equal(JSON.parse(requests[0].data).action,'training_account_signup');
   assert.equal(requests[0].auth,undefined);
   assert.equal(await page.locator('#dashboard').isVisible(),false);
   await page.locator('#memberEmail').fill(email);
   await page.locator('#memberPassword').fill('invalid-password');
   await page.locator('#memberLogin button').click();
-  await page.waitForFunction(()=>document.querySelector('#message')?.textContent.length>5);
+  await page.locator('#message').filter({hasText:/\S.{4,}/}).waitFor();
   assert.equal(await page.locator('#dashboard').isVisible(),false);
   assert.equal(await page.locator('#memberPassword').inputValue(),'');
   await page.locator('#memberEmail').fill(email);
@@ -114,7 +114,8 @@ const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/ja
   if(process.env.ACCOUNT_TEST_SCREEN_DIR)await page.screenshot({path:process.env.ACCOUNT_TEST_SCREEN_DIR+'/druzina-account-'+locale+'-'+viewport.width+'.png',fullPage:true});
   await page.locator('#book').click();
   await page.waitForURL(/\/register\//);
-  await page.waitForFunction(expected=>document.querySelector('#email')?.value===expected,email);
+  await page.locator('#email[readonly]').waitFor();
+  assert.equal(await page.locator('#email').inputValue(),email);
   assert.equal(await page.locator('#email').getAttribute('readonly'),'');
   assert.equal(await page.locator('#paymentProof').getAttribute('required'),'');
   assert.equal(await page.locator('#osvcHemaSellerConsent').getAttribute('required'),'');
@@ -150,7 +151,7 @@ const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/ja
   await page.locator('#recoveryRequest summary').click();
   await page.locator('#recoverEmail').fill(email);
   await page.locator('#recoverStart button').click();
-  await page.waitForFunction(()=>document.querySelector('#message').textContent.length>5);
+  await page.locator('#message').filter({hasText:/\S.{4,}/}).waitFor();
   const challenge=JSON.parse(requests.at(-1).data).challenge;
   assert.match(challenge,/^[A-Za-z0-9_-]{43}$/);
   await page.goto(origin+'/druzina/ucet/?lang='+locale+'&code='+'x'.repeat(36));
