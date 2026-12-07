@@ -34,6 +34,8 @@
  ['forgot','sameTab','resetRequest','resetConfirm','resetDone','resetInvalid'].forEach((key,i)=>t[key]=recoveryCopy[lang][i]);
  document.querySelectorAll('[data-auth-text]').forEach(n=>{n.textContent=t[n.dataset.authText];});
  document.documentElement.lang=lang;
+ document.querySelectorAll('[data-account-rules]').forEach(node=>{node.href='../rules/#'+lang;});
+ document.querySelectorAll('[data-account-privacy]').forEach(node=>{node.href='../../register/privacy/?lang='+lang;});
  document.title=t.title+' · Družina Moravy';
  document.querySelectorAll('[data-text]').forEach(node=>{node.textContent=t[node.dataset.text];});
  document.querySelectorAll('[data-lang]').forEach(node=>{

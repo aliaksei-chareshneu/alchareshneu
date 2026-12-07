@@ -6,7 +6,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://cmrknyhnnehyjpreehcf.supabase.co; img-src 'self'; base-uri 'none'; form-action 'none'; frame-src 'none'; object-src 'none'">
 <title>Osobní účet · Družina Moravy</title>
 <link rel="stylesheet" href="./account.css?v=20261207p">
-<script defer src="../../register/member-account.js?v=20261207p"></script><script defer src="./account.js?v=20261207p"></script>
+<script defer src="../../register/member-account.js?v=20261207p"></script><script defer src="./account.js?v=20261207q"></script>
 </head>
 <body>
 <header><nav class="wrap"><a href="../">Družina Moravy · Brno</a><div aria-label="Language"><a href="?lang=cs" data-lang="cs" lang="cs">CZ</a><a href="?lang=en" data-lang="en" lang="en">EN</a><a href="?lang=ru" data-lang="ru" lang="ru">RU</a><a href="?lang=uk" data-lang="uk" lang="uk">UA</a></div></nav></header>
@@ -33,7 +33,7 @@
 <section id="dashboard" hidden>
 <div class="account-bar"><p id="identity"></p><button id="logout" type="button" class="secondary" data-text="logout">Odhlásit se z této karty</button></div>
 <div id="memberSafety" class="card" hidden><h2 data-auth-text="safetyTitle">Než poprvé přijdete</h2>
-<p><a href="../rules/" target="_blank" rel="noopener" data-text="rules">Bezpečnost</a></p>
+<p><a href="../rules/#cs" data-account-rules target="_blank" rel="noopener" data-text="rules">Bezpečnost</a></p>
 <form id="memberSafetyForm"><label><input id="memberAcceptSafety" type="checkbox" required> <span data-auth-text="safetyConsent">Souhlasím s uvedenými pravidly bezpečnosti.</span></label>
 <button type="submit" data-auth-text="safetySave">Potvrdit jednou</button></form></div>
 <div id="memberNext" class="card"><h2 data-text="nextHeading">Váš další trénink</h2><p data-text="how">Vyberte termín. U placeného tréninku přiložte bankovní PDF. Přijetí PDF není potvrzení platby ani místa.</p><a id="book" class="action" href="../../register/" data-text="book">Vybrat termín</a></div>
@@ -46,5 +46,5 @@
 <button type="submit" data-text="link">Připojit</button></form></details>
 </section>
 <p id="message" aria-live="polite" role="status"></p>
-<footer><a href="../../register/privacy/" data-text="privacy">Soukromí</a> · <a href="../rules/" data-text="rules">Bezpečnost</a> · <a href="../" data-text="home">Zpět na web</a></footer>
+<footer><a href="../../register/privacy/?lang=cs" data-account-privacy data-text="privacy">Soukromí</a> · <a href="../rules/#cs" data-account-rules data-text="rules">Bezpečnost</a> · <a href="../" data-text="home">Zpět na web</a></footer>
 </main></body></html>

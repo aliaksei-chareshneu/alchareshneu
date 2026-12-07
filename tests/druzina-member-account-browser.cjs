@@ -30,7 +30,7 @@ const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/ja
  let browser;
  try{
  browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--no-sandbox']});
- for(const viewport of [{width:1280,height:900},{width:390,height:844}]){
+ for(const [locale,viewport] of Object.entries({en:{width:1280,height:900},ru:{width:390,height:844},cs:{width:430,height:900},uk:{width:412,height:860}})){
   const c=await browser.newContext({viewport});
   const page=await c.newPage(), requests=[], errors=[];
   page.setDefaultTimeout(8500);
@@ -51,18 +51,25 @@ const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/ja
    if(data.includes('training_account_signup'))return respond({ok:true,status:'CHECK_EMAIL'});
    if(data.includes('training_account_recovery_start'))return respond({ok:true,status:'CHECK_EMAIL'});
    if(data.includes('training_account_recovery_finish'))return respond({ok:true,status:'PASSWORD_UPDATED'});
-   if(data.includes('training_account_login'))return respond({ok:true,accessToken:credential,expiresIn:500});
+   if(data.includes('training_account_login')){
+    return JSON.parse(data).password==='fixture-password'
+      ? respond({ok:true,accessToken:credential,expiresIn:500})
+      : respond({error:'invalid_credentials'},401);
+   }
    if(auth!=='Bearer '+credential)return respond({error:'training_account_required'},401);
    if(data.includes('training_account_accept_safety')){acceptedSafety=true;return respond({ok:true,safetyAccepted:true});}
    if(data.includes('training_account_history'))return respond({ok:true,email,safetyAccepted:acceptedSafety,safetyVersion:'2026-10-25-v1',registrations:[
     {title,controller:'OSVC',eventId:id,rsvp:'YES',payment:'PROOF_RECEIVED',beginsAt:fixture.begins_at},
+    {title:'Synthetic transfer received but not attended',controller:'OSVC',eventId:'DEV-HEMA-20990116',rsvp:'YES',payment:'BANK_VERIFIED',beginsAt:fixture.begins_at},
+    {title:'Synthetic confirmed visit',controller:'OSVC',eventId:'DEV-HEMA-20990117',rsvp:'YES',payment:'BANK_VERIFIED',beginsAt:fixture.begins_at,attendedAt:fixture.ends_at},
    ]});
-   if(data.includes('new_hema_proof'))return respond({ok:true,status:'RECEIVED',confirmed:false,
-     paymentEvidenceStatus:'PROOF_RECEIVED',bankVerified:false});
+   if(data.includes('new_hema_proof')){
+    if(data.includes('filename="broken-proof.pdf"'))return respond({error:'invalid_payment_pdf'},400);
+    return respond({ok:true,status:'RECEIVED',confirmed:false,paymentEvidenceStatus:'PROOF_RECEIVED',bankVerified:false});
+   }
    return respond({error:'invalid_request'},400);
   });
-  const locale=viewport.width<400?'ru':'en';
-  await page.goto(origin+'/register/'+locale+'/?event='+id,{waitUntil:'domcontentloaded'});
+  await page.goto(origin+'/register/'+(locale==='cs'?'':locale+'/')+'?event='+id,{waitUntil:'domcontentloaded'});
   await page.locator('#memberTrainingGate').waitFor();
   assert.match(await page.locator('#memberTrainingGate a').getAttribute('href'),/druzina\/ucet/);
   await page.locator('#memberTrainingGate a').click();
@@ -71,22 +78,40 @@ const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/ja
   await page.locator('#memberLogin').waitFor();
   assert.equal(new URL(page.url()).hash,'');
   assert.equal(requests.length,0);
+  assert.equal(await page.locator('html').getAttribute('lang'),locale);
+  assert.equal(await page.locator('[data-account-privacy]').getAttribute('href'),'../../register/privacy/?lang='+locale);
+  assert.deepEqual(await page.locator('[data-account-rules]').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('href'))),['../rules/#'+locale,'../rules/#'+locale]);
+  await page.locator('#signupBox summary').click();
+  await page.locator('#newEmail').fill(email);
+  await page.locator('#newPassword').fill('fixture-password');
+  await page.locator('#memberSignup button').click();
+  await page.waitForFunction(()=>document.querySelector('#message')?.textContent.length>5);
+  assert.equal(JSON.parse(requests[0].data).action,'training_account_signup');
+  assert.equal(requests[0].auth,undefined);
+  assert.equal(await page.locator('#dashboard').isVisible(),false);
+  await page.locator('#memberEmail').fill(email);
+  await page.locator('#memberPassword').fill('invalid-password');
+  await page.locator('#memberLogin button').click();
+  await page.waitForFunction(()=>document.querySelector('#message')?.textContent.length>5);
+  assert.equal(await page.locator('#dashboard').isVisible(),false);
+  assert.equal(await page.locator('#memberPassword').inputValue(),'');
   await page.locator('#memberEmail').fill(email);
   await page.locator('#memberPassword').fill('fixture-password');
   await page.locator('#memberLogin button').click();
   await page.locator('#dashboard').waitFor();
-  assert.equal(requests[0].auth,undefined);
+  assert.equal(requests.filter(v=>v.data.includes('training_account_login')).length,2);
+  assert.equal(requests.find(v=>v.data.includes('training_account_login')).auth,undefined);
   assert.equal(await page.locator('#book').isVisible(),false);
   await page.locator('#memberAcceptSafety').check();
   await page.locator('#memberSafetyForm button').click();
   await page.locator('#book').waitFor();
   assert.equal(await page.locator('#memberSafety').isVisible(),false);
   assert.equal(await page.locator('#identity').textContent(),email);
-  assert.equal(await page.locator('#myRegistrations li').count(),1);
-  assert.match(await page.locator('#progress').textContent(),/: 0$/);
+  assert.equal(await page.locator('#myRegistrations li').count(),3);
+  assert.match(await page.locator('#progress').textContent(),/: 1$/);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   assert.equal(await page.evaluate(()=>Object.values(sessionStorage).some(v=>v.includes('never-store'))),false);
-  if(process.env.ACCOUNT_TEST_SCREEN_DIR)await page.screenshot({path:process.env.ACCOUNT_TEST_SCREEN_DIR+'/druzina-account-'+viewport.width+'.png',fullPage:true});
+  if(process.env.ACCOUNT_TEST_SCREEN_DIR)await page.screenshot({path:process.env.ACCOUNT_TEST_SCREEN_DIR+'/druzina-account-'+locale+'-'+viewport.width+'.png',fullPage:true});
   await page.locator('#book').click();
   await page.waitForURL(/\/register\//);
   await page.waitForFunction(expected=>document.querySelector('#email')?.value===expected,email);
@@ -101,13 +126,22 @@ const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/ja
   await page.locator('#osvcHemaSellerConsent').check();
   await page.locator('#submit').click();
   assert.equal(requests.some(r=>r.data.includes('new_hema_proof')),false);
+  await page.locator('#paymentProof').setInputFiles({name:'broken-proof.pdf',mimeType:'application/pdf',buffer:Buffer.from('not actually a PDF '.repeat(15))});
+  await page.locator('#submit').click();
+  await page.locator('#result').waitFor();
+  assert.equal(await page.locator('#result').getAttribute('class'),'state error');
+  const errorCopy={cs:/platné bankovní PDF/,en:/valid bank PDF/,ru:/действительный банковский PDF/,uk:/дійсний банківський PDF/};
+  assert.match(await page.locator('#result').textContent(),errorCopy[locale]);
+  assert.equal(await page.locator('#rsvpForm').isVisible(),true);
+  assert.equal(requests.filter(r=>r.data.includes('new_hema_proof')).length,1);
   await page.locator('#paymentProof').setInputFiles({name:'fixture.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4\n'+'F'.repeat(200)+'\n%%EOF')});
   await page.locator('#submit').click();
   await page.locator('#result').waitFor();
+  assert.equal(await page.locator('#result').getAttribute('class'),'state success');
   const booking=requests.filter(r=>r.data.includes('new_hema_proof'));
-  assert.equal(booking.length,1);
-  assert.equal(booking[0].auth,'Bearer '+credential);
-  assert.match(booking[0].data,/filename="fixture\.pdf"/);
+  assert.equal(booking.length,2);
+  assert.equal(booking[1].auth,'Bearer '+credential);
+  assert.match(booking[1].data,/filename="fixture\.pdf"/);
   assert(!errors.length,errors.join('; '));
   await page.goto(origin+'/druzina/ucet/?lang='+locale);
   await page.locator('#logout').click();
@@ -130,7 +164,7 @@ const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/ja
   assert.match(recovered.verifier,/^[A-Za-z0-9_-]{43}$/);
   assert.equal(requests.at(-1).auth,undefined);
   await c.close();
-  process.stdout.write('PASS '+viewport.width+' px: login, own history, required PDF, submit, logout\n');
+  process.stdout.write('PASS '+locale+' '+viewport.width+' px: signup, bad password, consent, own attendance, missing/invalid/valid PDF, logout, recovery\n');
  }
  }finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}
 })().catch(err=>{process.stderr.write(String(err.stack||err)+'\n');process.exitCode=1;});

@@ -164,6 +164,21 @@ test('paid and repeating training preserve PDF requirement, no false settlement,
  assert.equal(h.rows.imperion_rsvp_submissions.length,2);
  assert.ok(h.rows.imperion_rsvp_submissions.every(r=>r.member_user_id===owner&&r.data_controller===personal));
 });
+test('malformed PDF with plausible filename or MIME cannot create an RSVP or leave stored proof',async()=>{
+ const h=await harness(), b={...payload,action:'new_hema_proof'};
+ const bad=[
+  new File(['x'.repeat(220)],'proof.pdf',{type:'application/pdf'}),
+  new File(['%PDF-1.4 '+ 'x'.repeat(220)],'proof.pdf',{type:'application/pdf'}),
+  new File(['%PDF-1.4 '+ 'x'.repeat(220)+'%%EOF'],'proof.pdf',{type:'text/plain'}),
+  new File(['%PDF-1.4 '+ 'x'.repeat(220)+'%%EOF'],'proof.txt',{type:'application/pdf'}),
+ ];
+ for(const file of bad) assert.deepEqual(await h.post(b,verified,file),{status:400,error:'invalid_payment_pdf'});
+ assert.equal(h.rows.imperion_rsvp_submissions.length,0);
+ assert.equal(h.uploads.size,0);
+ assert.equal((await h.post(b,verified,pdf('valid'))).paymentEvidenceStatus,'PROOF_RECEIVED');
+ assert.equal(h.rows.imperion_rsvp_submissions.length,1);
+ assert.equal(h.uploads.size,1);
+});
 test('alternative cart path refuses anonymous HEMA and paid no-PDF creation; non-training remains public',async()=>{
  const h=await harness();
  const b={...payload,action:'cart_submit',memberUserId:other};
