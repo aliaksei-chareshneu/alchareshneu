@@ -863,7 +863,9 @@ html[data-imperion-frontdoor="ready"] body { background:#071b20 !important; }
 /* Personal homepage: the three approved atlas scenes form one continuous canvas. */
 #imperion-frontdoor .fd-personal-header{min-height:64px;background:#08090a;border-bottom:1px solid #fff2;box-shadow:none;backdrop-filter:none}
 #imperion-frontdoor .fd-personal-header .fd-header-inner{min-height:64px}
-#imperion-frontdoor .fd-personal-header .fd-logo{letter-spacing:0;text-transform:none;color:#f6f5f2}
+/* Retain the shared wordmark hit area without reinstating the old badge. */
+#imperion-frontdoor .fd-personal-header .fd-logo{min-block-size:47px;letter-spacing:0;text-transform:none;color:#f6f5f2}
+@media(max-width:600px){#imperion-frontdoor .fd-personal-header .fd-logo{min-block-size:35px}}
 #imperion-frontdoor .fd-personal-header .fd-logo strong{font:650 clamp(16px,2.1vw,28px)/1.1 Georgia,serif}
 html[data-imperion-frontdoor="ready"] #imperion-frontdoor .fd-hero.fd-personal-hero{
   position:relative;display:grid;isolation:isolate;overflow:hidden;
