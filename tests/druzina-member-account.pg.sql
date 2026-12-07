@@ -11,7 +11,7 @@ CREATE SCHEMA auth;
 CREATE TABLE auth.users(id uuid PRIMARY KEY);
 -- Minimal fixture for the provider's JSON claim helper. Do not set legacy per-claim GUCs.
 CREATE FUNCTION auth.jwt() RETURNS jsonb LANGUAGE sql STABLE
- AS $ SELECT nullif(current_setting('request.jwt.claims', true), '')::jsonb $;
+ AS $jwt$ SELECT nullif(current_setting('request.jwt.claims', true), '')::jsonb $jwt$;
 CREATE SCHEMA cron;
 CREATE SCHEMA private;
 CREATE FUNCTION cron.schedule(text,text,text) RETURNS int LANGUAGE sql AS 'SELECT 1';
@@ -71,14 +71,14 @@ END $$;
 
 SET LOCAL ROLE service_role;
 SELECT set_config('request.jwt.claims','{"role":"authenticated"}',true);
-DO $ BEGIN
+DO $gate$ BEGIN
  BEGIN
   PERFORM public.imperion_rsvp_cart_create('{}'::jsonb,'[]'::jsonb);
   RAISE EXCEPTION 'missing_role_gate';
  EXCEPTION WHEN raise_exception THEN
   IF SQLERRM<>'not_authorized' THEN RAISE; END IF;
  END;
-END $;
+END $gate$;
 \echo PASS non-service request claims cannot use the cart RPC
 SELECT set_config('request.jwt.claims','{"role":"service_role"}',true);
 DO $$
