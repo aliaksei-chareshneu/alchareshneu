@@ -41,7 +41,7 @@ DECLARE
   v_member uuid := nullif(p_cart->>'memberUserId','')::uuid;
 BEGIN
   -- Extra backstop; this RPC is called only with the private service-role key.
-  IF coalesce(current_setting('request.jwt.claim.role', true),'') <> 'service_role' THEN
+  IF coalesce(auth.jwt()->>'role','') <> 'service_role' THEN
     RAISE EXCEPTION 'not_authorized';
   END IF;
   IF jsonb_typeof(p_items) <> 'array' THEN RAISE EXCEPTION 'invalid_items'; END IF;

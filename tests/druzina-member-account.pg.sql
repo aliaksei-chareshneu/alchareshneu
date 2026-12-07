@@ -9,6 +9,9 @@ CREATE ROLE authenticated NOLOGIN;
 CREATE ROLE service_role NOLOGIN BYPASSRLS;
 CREATE SCHEMA auth;
 CREATE TABLE auth.users(id uuid PRIMARY KEY);
+-- Minimal fixture for the provider's JSON claim helper. Do not set legacy per-claim GUCs.
+CREATE FUNCTION auth.jwt() RETURNS jsonb LANGUAGE sql STABLE
+ AS $ SELECT nullif(current_setting('request.jwt.claims', true), '')::jsonb $;
 CREATE SCHEMA cron;
 CREATE SCHEMA private;
 CREATE FUNCTION cron.schedule(text,text,text) RETURNS int LANGUAGE sql AS 'SELECT 1';
@@ -67,7 +70,17 @@ END $$;
 \echo PASS migration replay, preserved legacy, denied anonymous/authenticated table and RPC privileges
 
 SET LOCAL ROLE service_role;
-SELECT set_config('request.jwt.claim.role','service_role',true);
+SELECT set_config('request.jwt.claims','{"role":"authenticated"}',true);
+DO $ BEGIN
+ BEGIN
+  PERFORM public.imperion_rsvp_cart_create('{}'::jsonb,'[]'::jsonb);
+  RAISE EXCEPTION 'missing_role_gate';
+ EXCEPTION WHEN raise_exception THEN
+  IF SQLERRM<>'not_authorized' THEN RAISE; END IF;
+ END;
+END $;
+\echo PASS non-service request claims cannot use the cart RPC
+SELECT set_config('request.jwt.claims','{"role":"service_role"}',true);
 DO $$
 DECLARE
  v_key uuid:='11111111-1111-4111-8111-111111111111';
