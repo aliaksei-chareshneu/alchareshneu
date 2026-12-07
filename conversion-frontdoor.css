@@ -865,7 +865,7 @@ html[data-imperion-frontdoor="ready"] body { background:#071b20 !important; }
 #imperion-frontdoor .fd-personal-header .fd-header-inner{min-height:64px}
 #imperion-frontdoor .fd-personal-header .fd-logo{letter-spacing:0;text-transform:none;color:#f6f5f2}
 #imperion-frontdoor .fd-personal-header .fd-logo strong{font:650 clamp(16px,2.1vw,28px)/1.1 Georgia,serif}
-#imperion-frontdoor .fd-personal-hero{
+html[data-imperion-frontdoor="ready"] #imperion-frontdoor .fd-hero.fd-personal-hero{
   position:relative;display:grid;isolation:isolate;overflow:hidden;
   width:100%;height:auto;min-height:clamp(425px,calc(100svh - 64px),790px);
   padding:0;background:#08090a;border-bottom:1px solid #fff2;color:#fff;
@@ -913,8 +913,8 @@ html[data-imperion-frontdoor="ready"] body { background:#071b20 !important; }
 #imperion-frontdoor .fd-home-context summary{width:fit-content;cursor:pointer}
 #imperion-frontdoor .fd-home-context p,#imperion-frontdoor .fd-home-context h2{max-width:70ch}
 @media(max-width:767px){
-  #imperion-frontdoor .fd-personal-hero{min-height:max(510px,calc(100svh - 96px))}
-  #imperion-frontdoor .fd-personal-hero .fd-triptych-grid{grid-template-columns:1fr;grid-template-rows:repeat(3,minmax(0,1fr))}
+  html[data-imperion-frontdoor="ready"] #imperion-frontdoor .fd-hero.fd-personal-hero{min-height:max(510px,calc(100svh - 96px))}
+  #imperion-frontdoor .fd-personal-hero .fd-triptych-grid{grid-template-columns:1fr;grid-template-rows:repeat(3,minmax(170px,1fr))}
   #imperion-frontdoor .fd-personal-hero .fd-triptych-title{padding:17px clamp(17px,5.4vw,36px) 22px}
   #imperion-frontdoor .fd-triptych-copy{gap:4px}
   #imperion-frontdoor .fd-triptych-copy strong{font-size:clamp(27px,7.8vw,40px)}
