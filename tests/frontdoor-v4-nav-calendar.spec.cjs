@@ -42,8 +42,9 @@ for(const width of [320,390,1440]){
   await expect(page.locator('#fdNavWalkers')).toHaveAttribute('href','walkers/?lang=ru');
   await expect(page.locator('#fdNavAbout')).toHaveAttribute('href','about/?lang=ru');
   await expect(page.locator('.fd-fighters')).toHaveCount(0);
-  await expect(page.locator('.fd-photo-shadows span')).toHaveCount(0);
-  await expect(page.locator('.fd-photo-shadows')).toHaveCSS('background-image',/imperion-hero-cinematic-20261112\.webp/);
+  const triptych=page.locator('.fd-triptych-art img');
+  await triptych.evaluate(el=>el.decode());
+  expect(await triptych.evaluate(el=>el.currentSrc)).toContain(width<768?'home-triptych-phone.webp':'home-triptych-desktop.webp');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
   if(width<=390){
    // The three primary destination cards now appear before the older shortcuts.

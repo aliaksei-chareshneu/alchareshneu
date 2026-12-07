@@ -55,8 +55,9 @@ for(const width of [320,390,1440]){
   await expect(page.locator('#fdHeroCta')).toHaveAttribute('href','#impr-calendar');
   await expect(page.locator('#fdAcademyCta')).toHaveAttribute('href','academy/?lang=cs');
   await expect(page.locator('.fd-fighters')).toHaveCount(0);
-  await expect(page.locator('.fd-photo-shadows span')).toHaveCount(0);
-  await expect(page.locator('.fd-photo-shadows')).toHaveCSS('background-image',/imperion-hero-cinematic-20261112\.webp/);
+  const triptych=page.locator('.fd-triptych-art img');
+  await triptych.evaluate(el=>el.decode());
+  expect(await triptych.evaluate(el=>el.currentSrc)).toContain(width<768?'home-triptych-phone.webp':'home-triptych-desktop.webp');
   await expect(page.locator('#fdFacetTitle')).toHaveText('Filtrovat');
   await expect(page.locator('#fdUpcomingTitle')).toHaveText('Akce v tomto měsíci');
   await expect(page.locator('#fdUpcoming .fd-upcoming-event')).toHaveCount(5);
@@ -66,7 +67,7 @@ for(const width of [320,390,1440]){
   const panels=await page.locator('.fd-stage').evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').filter(Boolean).length);
   expect(panels).toBe(width===1440?3:1);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
-  const image=await page.request.get('/images/imperion-hero-cinematic-20261112.webp');
+  const image=await page.request.get('/images/atlas/aliaksei/home-triptych-desktop.webp');
   expect(image.status()).toBe(200);expect(image.headers()['content-type']).toContain('image/webp');
   await page.locator('.fd-hero').screenshot({path:'test-results/imperion-v5-'+width+'-hero.png'});
   await page.locator('.fd-stage').screenshot({path:'test-results/imperion-v5-'+width+'-calendar.png'});

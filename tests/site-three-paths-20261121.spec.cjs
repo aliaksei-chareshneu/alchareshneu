@@ -13,11 +13,13 @@ for(const lang of ['cs','en','ru','uk']){
   await expect(page.locator('#fdNav > a')).toHaveCount(3);
   await expect(page.locator('#fdNav .fd-more')).toBeVisible();
   await expect(page.locator('#fdNav .fd-more')).not.toHaveAttribute('open','');
-  for(const dest of ['academy','druzina','walkers']){
-    const link=page.locator('#fdVisualGrid > a[href^="'+dest+'/"]');
+  for(const [id,dest,fragment] of [['Walkers','walkers','#brnowalkers'],['Druzina','druzina','#druzina-moravy'],['Academy','academy','#akademie']]){
+    const link=page.locator('#fdVisual'+id);
     await expect(link).toBeVisible();
-    await expect(link).toHaveAttribute('href',dest+'/?lang='+lang);
+    await expect(link).toHaveAttribute('href',fragment);
+    await expect(page.locator(fragment+' #fdVisual'+id+'Action')).toHaveAttribute('href',dest+'/?lang='+lang);
   }
+  await expect(page.locator('#fdFooterCorporate')).toHaveAttribute('href','corporate/?lang='+lang);
   await page.locator('#fdNav .fd-more > summary').click();
   await expect(page.locator('#fdNavAbout')).toBeVisible();
   await expect(page.locator('#fdNavEvents')).toBeVisible();
