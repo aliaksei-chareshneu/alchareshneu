@@ -215,7 +215,9 @@
        recipient:p.recipient,account:p.account})+' VS: '+p.variableSymbol;
     }else if(!privateQuote){$('trainingPaymentPrivate').textContent='';}
   }
+  const manualDecemberTraining=e=>/^PUB-HEMA-202612(?:09|10|12)$/.test(e?.event_id||'');
   function catalogPrice(event,lang){
+    if(manualDecemberTraining(event))return ({cs:'Cena podle předchozí dohody',en:'Price as agreed with the organiser',ru:'Цена по предварительной договорённости',uk:'Ціна за попереднім погодженням'})[lang]||'Price as agreed with the organiser';
     const q=event?.trainingPayment;
     if(!q)return null;
     if(q.kind==='OSVC_EVENT'&&event.category==='HEMA Training')return (q.tiers||[]).map(p=>p.tier+': '+p.totalCzk+' Kč').join(' / ');
@@ -394,7 +396,7 @@
       await navigator.clipboard.writeText(details);$('paymentCopyButton').textContent=t.copied;
     }catch{$('paymentCopyButton').textContent=t.failed;}
   });
-  window.ImperionTrainingPayment={render,catalogPrice,requestOptions,changedMessage,strictErrorMessage,
+  window.ImperionTrainingPayment={render,catalogPrice,manualDecemberTraining,requestOptions,changedMessage,strictErrorMessage,
     receiptMessage,resumeMessage,clearPrivateQuote,uploadManualProof,
     manualUi:(language)=>MANUAL[language]||MANUAL.cs};
 })();
