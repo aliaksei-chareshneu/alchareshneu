@@ -390,13 +390,13 @@ function formatEventDate(iso, lang) {
   } catch (e) { return iso; }
 }
 
-// Three dated enquiries only, without modifying booking/payment or any other event.
+// Three dated registrations by prior agreement. Payment stays outside this calendar.
 const DECEMBER_HEMA_ENQUIRY_ONLY = new Set(['PUB-HEMA-20261209','PUB-HEMA-20261210','PUB-HEMA-20261212']);
 const DECEMBER_HEMA_ENQUIRY_COPY = {
-  en: ["Historical fencing training", "Ask on WhatsApp", "Ask about availability and terms, even less than 48 hours before training. A 25% late fee may apply, except to a first-ever training. Do not pay again for prepaid credits. Do not pay or travel before the organiser confirms your place and gives you the details."],
-  cs: ["Trénink historického šermu", "Zeptat se na WhatsAppu", "Na volné místo a podmínky se můžete zeptat i méně než 48 hodin před tréninkem. Za pozdní přihlášení se může účtovat příplatek 25 %, kromě úplně prvního tréninku. Předplacený kredit neplaťte znovu. Neplaťte ani nechoďte, dokud pořadatel nepotvrdí místo a nesdělí podrobnosti."],
-  ru: ["Тренировка по историческому фехтованию", "Спросить в WhatsApp", "Уточнить наличие места и условия можно и менее чем за 48 часов. При поздней записи возможна надбавка 25%, кроме самой первой тренировки. Предоплаченный абонемент повторно не оплачивайте. Не платите и не приезжайте, пока организатор не подтвердит место и не сообщит детали."],
-  uk: ["Тренування з історичного фехтування", "Запитати у WhatsApp", "Про наявність місць і умови можна запитати й менш ніж за 48 годин. За пізньої реєстрації можлива доплата 25%, крім першого тренування. Не сплачуйте повторно передплачений абонемент. Не сплачуйте й не приїжджайте, доки організатор не підтвердить місце й не надасть подробиці."],
+  en: ["Historical fencing training", "Form after payment agreement", "Have an agreed payment or prepaid pass? Attach the bank PDF in the form. Otherwise, ask about availability and terms, even less than 48 hours before training. A 25% late fee may apply, except to a first-ever training. Do not pay again for prepaid credits. Do not pay or travel before the organiser confirms your place and gives you the details."],
+  cs: ["Trénink historického šermu", "Formulář po dohodě o platbě", "Máte dohodnutou platbu nebo předplacený kredit? Přiložte bankovní PDF do formuláře. Jinak se na volné místo a podmínky se můžete zeptat i méně než 48 hodin před tréninkem. Za pozdní přihlášení se může účtovat příplatek 25 %, kromě úplně prvního tréninku. Předplacený kredit neplaťte znovu. Neplaťte ani nechoďte, dokud pořadatel nepotvrdí místo a nesdělí podrobnosti."],
+  ru: ["Тренировка по историческому фехтованию", "Форма после согласования оплаты", "Если оплата согласована или у вас оплачен абонемент, приложите банковский PDF в форме. Иначе уточнить наличие места и условия можно и менее чем за 48 часов. При поздней записи возможна надбавка 25%, кроме самой первой тренировки. Предоплаченный абонемент повторно не оплачивайте. Не платите и не приезжайте, пока организатор не подтвердит место и не сообщит детали."],
+  uk: ["Тренування з історичного фехтування", "Форма після погодження оплати", "Якщо оплату погоджено або абонемент передплачено, додайте банківський PDF у формі. Інакше про наявність місць і умови можна запитати й менш ніж за 48 годин. За пізньої реєстрації можлива доплата 25%, крім першого тренування. Не сплачуйте повторно передплачений абонемент. Не сплачуйте й не приїжджайте, доки організатор не підтвердить місце й не надасть подробиці."],
 };
 function renderEvents(lang) {
   const t = T[lang] || T.en;
@@ -440,11 +440,12 @@ function renderEvents(lang) {
       const locationName = escapeText(displayVenue);
       const nativeEvent = /^PUB-[A-Z0-9-]{4,90}$/.test(String(ev.id || ''));
       const open=ev.registrationMode==='open',contact=ev.registrationMode==='contact';
-      const registerUrl=enquiryOnly
-        ? 'https://wa.me/420702914842?text='+encodeURIComponent(enquiry[0]+' · '+Number(ev.id.slice(-2))+'.12.2026 · 18:00–20:00')
-        : (open||contact)
-        ? '../register/' + (lang === 'cs' ? '' : lang + '/') + '?event=' + encodeURIComponent(ev.id) + '&lang=' + encodeURIComponent(lang) + '&src=calendar'
+      const formUrl = '../register/' + (lang === 'cs' ? '' : lang + '/') + '?event=' + encodeURIComponent(ev.id) + '&lang=' + encodeURIComponent(lang) + '&src=calendar';
+      const registerUrl=(enquiryOnly||open||contact)
+        ? formUrl
         : (ev.community==='Družina Moravy'?'../druzina/':'../walkers/');
+      const askUrl=enquiryOnly ? 'https://wa.me/420702914842?text='+encodeURIComponent(enquiry[0]+' · '+Number(ev.id.slice(-2))+'.12.2026 · 18:00–20:00') : '';
+      const askLabel=({en:'Ask on WhatsApp',cs:'Zeptat se na WhatsAppu',ru:'Спросить в WhatsApp',uk:'Запитати у WhatsApp'})[lang];
       const eventButtonLabel=enquiryOnly?enquiry[1]:open?regLabel:contact
         ? ({en:'Ask to confirm participation',ru:'Уточнить участие',cs:'Ověřit účast',uk:'Уточнити участь'}[lang])
         : ({en:'Event information',ru:'Сведения о событии',cs:'Informace o akci',uk:'Інформація про подію'}[lang]);
@@ -468,7 +469,7 @@ function renderEvents(lang) {
           </div>`}
           <div class="eu-ctas">
             <a class="btn solid" href="${registerUrl}">${eventButtonLabel}</a>
-            ${enquiryOnly||ev.community==='Morava v pohybu'?'':`<a class="btn" href="../academy/">${otherServicesLabel}</a>`}
+            ${enquiryOnly?`<a class="btn" href="${askUrl}">${askLabel}</a>`:ev.community==='Morava v pohybu'?'':`<a class="btn" href="../academy/">${otherServicesLabel}</a>`}
           </div>
         </div>
       </div>`;
