@@ -40,7 +40,7 @@ const flow=()=>FLOW[lang()]||FLOW.cs;
 const money=n=>new Intl.NumberFormat(lang()==='cs'?'cs-CZ':'en-GB',{maximumFractionDigits:2}).format(n)+' Kč';
 const eventById=id=>typeof events!=='undefined'?events.find(e=>e.event_id===id):null;
 const bookable=e=>e&&typeof eventMode==='function'&&eventMode(e)==='FORM';
-const price=e=>{if(!e?.price_verified)return null;let t=tiers.get(e.event_id)||'STANDARD';
+const price=e=>{if(!e?.price_verified||window.ImperionTrainingPayment?.manualDecemberTraining(e))return null;let t=tiers.get(e.event_id)||'STANDARD';
  const q=e.trainingPayment?.tiers?.find(x=>x.tier===t);
  if(e.event_id==='PUB-WALK-20261129'&&Date.now()>Date.parse('2026-11-27T15:30:00+01:00'))return 237.5;
  return Number.isFinite(Number(q?.totalCzk))?Number(q.totalCzk):Number.isFinite(Number(e.price_czk))?Number(e.price_czk):null;};
