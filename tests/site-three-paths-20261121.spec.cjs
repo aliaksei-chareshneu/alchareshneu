@@ -83,3 +83,33 @@ for(const width of [320,390,768]){
   expect(rect.right).toBeLessThanOrEqual(width+1);
  });
 }
+
+for(const [width,lang] of [[320,'ru'],[390,'cs'],[768,'uk'],[1280,'en']]){
+ test('illustrated journeys keep the next action on the same page '+width,async({page})=>{
+   await offlineCatalog(page);
+   await page.emulateMedia({reducedMotion:'reduce'});
+   await page.setViewportSize({width,height:840});
+   await page.goto('/?lang='+lang);
+   const links=page.locator('#fdVisualGrid a');
+   const boxes=await links.evaluateAll(xs=>xs.map(x=>{const b=x.getBoundingClientRect();return [b.x,b.y]}));
+   for(let i=1;i<boxes.length;i++) expect(boxes[i][width<768?1:0]).toBeGreaterThan(boxes[i-1][width<768?1:0]);
+   for(const [id,dest,fragment] of [['Walkers','walkers','#brnowalkers'],['Druzina','druzina','#druzina-moravy'],['Academy','academy','#akademie']]){
+     await page.locator('#fdVisual'+id).press('Enter');
+     await expect.poll(()=>new URL(page.url()).hash).toBe(fragment);
+     const story=page.locator(fragment);
+     await expect(story.locator('h2')).not.toBeEmpty();
+     const action=story.locator('#fdVisual'+id+'Action');
+     await expect(action).toBeVisible();
+     await expect(action).toHaveAttribute('href',dest+'/?lang='+lang);
+     const b=await action.boundingBox();
+     expect(b.height).toBeGreaterThanOrEqual(44);
+     expect(b.x).toBeGreaterThanOrEqual(0);
+     expect(b.x+b.width).toBeLessThanOrEqual(width+1);
+     const img=story.locator('picture img');
+     await img.scrollIntoViewIfNeeded();
+     await expect.poll(()=>img.evaluate(x=>x.naturalWidth)).toBeGreaterThan(0);
+     expect(await img.evaluate(x=>x.currentSrc.includes('-phone.webp'))).toBe(width<768);
+   }
+   await expect(page.locator('#fdDruzinaOperator')).toContainText('Družina Moravy, z. s.');
+ });
+}

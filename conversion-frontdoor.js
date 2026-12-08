@@ -43,6 +43,76 @@
     ru:{Walkers:['Походы и прогулки','BrnoWalkers','По городу и на природе.'],Druzina:['Družina Moravy','Историческое фехтование','Можно начать без опыта.'],Academy:['Академия','Языки и занятия','Начните с того, что хотите освоить.'],club:'Тренировки проводит самостоятельное объединение Družina Moravy, z. s.',more:'Об этом сайте'},
     uk:{Walkers:['Походи й прогулянки','BrnoWalkers','Містом і на природі.'],Druzina:['Družina Moravy','Історичне фехтування','Можна почати без досвіду.'],Academy:['Академія','Мови й заняття','Почніть із того, чого хочете навчитися.'],club:'Тренування проводить самостійне об’єднання Družina Moravy, z. s.',more:'Про цей сайт'}
   };
+  var STORY_COPY = {
+  "cs": {
+    "Walkers": [
+      "Změňte kulisy na jedno odpoledne.",
+      "Projděte se po Brně s průvodcem nebo vyrazte do přírody v okolí.",
+      "Prozkoumat výlety"
+    ],
+    "Druzina": [
+      "Vyzkoušejte historii v pohybu.",
+      "Zjistěte, jak vypadá první trénink historického šermu a co si vzít s sebou.",
+      "Jak začít se šermem"
+    ],
+    "Academy": [
+      "Naučte se něco, co hned využijete.",
+      "Vyberte si češtinu, jiný jazyk nebo přípravu na zkoušku podle toho, co teď potřebujete.",
+      "Vybrat výuku"
+    ]
+  },
+  "en": {
+    "Walkers": [
+      "A change of scenery for an afternoon.",
+      "Explore Brno with a guide or head out into the surrounding countryside.",
+      "Explore walks and hikes"
+    ],
+    "Druzina": [
+      "Experience history in motion.",
+      "See what a first historical fencing session is like and what to bring.",
+      "See how to get started"
+    ],
+    "Academy": [
+      "Learn something you can use right away.",
+      "Choose Czech, another language or exam preparation based on what you need now.",
+      "Explore lessons"
+    ]
+  },
+  "ru": {
+    "Walkers": [
+      "Смените обстановку на полдня.",
+      "Прогуляйтесь по Брно с гидом или выберитесь на природу за город.",
+      "Посмотреть маршруты"
+    ],
+    "Druzina": [
+      "Попробуйте историю в движении.",
+      "Узнайте, как проходит первая тренировка по историческому фехтованию и что взять с собой.",
+      "Как начать"
+    ],
+    "Academy": [
+      "Освойте то, что пригодится сразу.",
+      "Выберите чешский, другой язык или подготовку к экзамену под вашу задачу.",
+      "Выбрать занятия"
+    ]
+  },
+  "uk": {
+    "Walkers": [
+      "Змініть обстановку на пів дня.",
+      "Прогуляйтеся Брно з гідом або вирушайте на природу за місто.",
+      "Переглянути маршрути"
+    ],
+    "Druzina": [
+      "Відчуйте історію в русі.",
+      "Дізнайтеся, як проходить перше тренування з історичного фехтування і що взяти із собою.",
+      "Як почати"
+    ],
+    "Academy": [
+      "Навчіться того, що стане в пригоді одразу.",
+      "Оберіть чеську, іншу мову або підготовку до іспиту під свою мету.",
+      "Обрати заняття"
+    ]
+  }
+};
   var LANGS = ['cs', 'en', 'ru', 'uk'];
   var COPY = {
     cs: {eyebrow:'HISTORIE · ZÁŽITKY · ROZVOJ', title:'Co vám dnes',title2:'chybí?',lead:'Chtěli byste více přátel, pohybu, zážitků nebo nových dovedností? Začněte tím, co chcete změnit — ne seznamem služeb.',button:'Vybrat zážitek',under:'JEDNO MÍSTO. MNOHO MOŽNOSTÍ.',dir1:'⚔️ Příběhy a pohyb',dir2:'🥾 Zážitky a setkání',dir3:'🎓 Učení a výsledky',calendarEyebrow:'KALENDÁŘ AKCÍ',calendarTitle:'Nadcházející akce a tréninky',calendarIntro:'Klikněte na den v kalendáři a otevřete podrobnosti, cenu a přihlášku.',all:'Vše',club:'Šerm a historie',walkers:'Výlety a hry',academy:'Jazyky a příprava',loading:'Načítáme aktuální veřejné akce…',offline:'Aktuální seznam se nepodařilo ověřit. Nespoléhejte na staré termíny.',empty:'Na tento měsíc nejsou zveřejněny dostupné akce v této kategorii.',errorTitle:'Termíny zatím nelze ověřit',emptyTitle:'Najděte další příležitost',noEventTitle:'Vyberte den s akcí',noEventDesc:'Vyberte označený den a otevřete podrobnosti.',learnTitle:'Připravte se na svůj cíl',learnDesc:'Čeština, jazyky, přijímačky, maturita, přírodní vědy a IT. Individuální termíny řešíme podle vašeho cíle a dostupnosti — bez smyšlených položek v kalendáři.',learnCta:'Vybrat přípravu',open:'Online přihláška otevřena',contact:'Před účastí kontaktujte pořadatele',planned:'Zatím bez potvrzené přihlášky',book:'Požádat o místo',ask:'Ověřit účast',follow:'Sledovat další termíny',price:'Cena bude potvrzena',free:'Zdarma',date:'Kdy',place:'Kde',priceLabel:'Cena',details:'Více informací',notice:'Odeslání přihlášky neznamená potvrzené místo ani platbu. Pořadatel potvrdí účast zvlášť.',photo:'Ilustrační fotografie podobné aktivity',calendarNote:'Časy: Europe/Prague. Veřejné akce jsou z katalogu; pravidelné pondělky jsou pouze orientační a vyžadují písemné potvrzení.',back:'Starší informace',privacy:'Soukromí a bezpečnost',controller:'Organizátora a podmínky ověříte u konkrétní akce.',liveCalendar:'Veřejný kalendář',today:'Dnes',prev:'Předchozí měsíc',next:'Další měsíc',close:'Zavřít podrobnosti akce'},
@@ -210,9 +280,18 @@
         '</nav>',
       '</section>',
       '<div class="fd-journey-stories fd-shell">',
-        '<section class="fd-story" id="brnowalkers" tabindex="-1" aria-labelledby="fdStoryWalkers"><h2 id="fdStoryWalkers"></h2><p id="fdVisualWalkersSub"></p><a id="fdVisualWalkersAction" href="walkers/?lang=cs"></a></section>',
-        '<section class="fd-story" id="druzina-moravy" tabindex="-1" aria-labelledby="fdStoryDruzina"><h2 id="fdStoryDruzina"></h2><p id="fdVisualDruzinaSub"></p><p id="fdDruzinaOperator" class="fd-story-note"></p><a id="fdVisualDruzinaAction" href="druzina/?lang=cs"></a></section>',
-        '<section class="fd-story" id="akademie" tabindex="-1" aria-labelledby="fdStoryAcademy"><h2 id="fdStoryAcademy"></h2><p id="fdVisualAcademySub"></p><a id="fdVisualAcademyAction" href="academy/?lang=cs"></a></section>',
+        '<section class="fd-story" id="brnowalkers" tabindex="-1" aria-labelledby="fdStoryWalkers">',
+          '<div class="fd-story-copy"><div class="fd-story-kicker"><span aria-hidden="true">01</span><span id="fdStoryTopicWalkers"></span></div><h2 id="fdStoryWalkers"></h2><p id="fdVisualWalkersSub"></p><a class="fd-story-action" id="fdVisualWalkersAction" href="walkers/?lang=cs"></a></div>',
+          '<picture class="fd-story-art"><source media="(max-width:767px)" srcset="images/atlas/aliaksei/04-brnowalkers-phone.webp"><img src="images/atlas/aliaksei/04-brnowalkers.webp" alt="" loading="lazy" decoding="async" width="640" height="360"></picture>',
+        '</section>',
+        '<section class="fd-story" id="druzina-moravy" tabindex="-1" aria-labelledby="fdStoryDruzina">',
+          '<div class="fd-story-copy"><div class="fd-story-kicker"><span aria-hidden="true">02</span><span id="fdStoryTopicDruzina"></span></div><h2 id="fdStoryDruzina"></h2><p id="fdVisualDruzinaSub"></p><p id="fdDruzinaOperator" class="fd-story-note"></p><a class="fd-story-action" id="fdVisualDruzinaAction" href="druzina/?lang=cs"></a></div>',
+          '<picture class="fd-story-art"><source media="(max-width:767px)" srcset="images/atlas/druzina/01-river-home-phone.webp"><img src="images/atlas/druzina/01-river-home.webp" alt="" loading="lazy" decoding="async" width="640" height="360"></picture>',
+        '</section>',
+        '<section class="fd-story" id="akademie" tabindex="-1" aria-labelledby="fdStoryAcademy">',
+          '<div class="fd-story-copy"><div class="fd-story-kicker"><span aria-hidden="true">03</span><span id="fdStoryTopicAcademy"></span></div><h2 id="fdStoryAcademy"></h2><p id="fdVisualAcademySub"></p><a class="fd-story-action" id="fdVisualAcademyAction" href="academy/?lang=cs"></a></div>',
+          '<picture class="fd-story-art"><source media="(max-width:767px)" srcset="images/atlas/aliaksei/03-academy-phone.webp"><img src="images/atlas/aliaksei/03-academy.webp" alt="" loading="lazy" decoding="async" width="640" height="360"></picture>',
+        '</section>',
         '<div class="fd-journey-shortcuts fd-hero-actions">',
           '<a class="fd-hero-cta" id="fdHeroCta" href="#impr-calendar"><span aria-hidden="true">▦</span><span class="fd-hero-cta-copy"><strong id="fdHeroLabel"></strong><small id="fdHeroSub"></small></span></a>',
           '<a class="fd-hero-academy" id="fdAcademyCta" href="academy/?lang=cs"><span class="fd-academy-symbol" aria-hidden="true">🎓</span><span class="fd-academy-copy"><strong id="fdAcademyLabel"></strong><small id="fdAcademyNote"></small></span></a>',
@@ -474,13 +553,14 @@
     el('fdDruzinaOperator').textContent=paths.club;
     el('fdHomeContextToggle').textContent=paths.more;
     [['walkers','Walkers','walkers/'],['druzina','Druzina','druzina/'],['academy','Academy','academy/']].forEach(function(item){
-      var copy=vcopy[item[0]], id=item[1], story=paths[id];
+      var id=item[1], story=paths[id], detail=STORY_COPY[lang][id];
       el('fdVisual'+id+'Title').textContent=story[0];
-      el('fdStory'+id).textContent=story[0];
+      el('fdStory'+id).textContent=detail[0];
+      el('fdStoryTopic'+id).textContent=story[0]+' / '+story[1];
       el('fdTopic'+id).textContent=story[1];
       el('fdTriptych'+id).textContent=story[2];
-      el('fdVisual'+id+'Sub').textContent=copy[1].replace(/ · /g,' / ');
-      el('fdVisual'+id+'Action').textContent=copy[2]+' →';
+      el('fdVisual'+id+'Sub').textContent=detail[1];
+      el('fdVisual'+id+'Action').textContent=detail[2]+' →';
       el('fdVisual'+id+'Action').href=item[2]+'?lang='+encodeURIComponent(lang);
     });
     [['fdNavAcademy','academy/'],['fdNavClub','druzina/'],['fdNavWalkers','walkers/']].forEach(function(pair){el(pair[0]).href=pair[1]+'?lang='+encodeURIComponent(lang);});
