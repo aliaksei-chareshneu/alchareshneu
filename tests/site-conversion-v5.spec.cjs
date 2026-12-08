@@ -30,10 +30,10 @@ test('home: 55 Google reviews appear outside the hero; nearest verified event ha
  await page.locator('#fdClose').click();
 });
 for(const [language,title] of [
- ['cs','IMPERION · Zážitky, výuka a akce v Brně'],
- ['en','IMPERION · Experiences, lessons and events in Brno'],
- ['ru','IMPERION · События, занятия и приключения в Брно'],
- ['uk','IMPERION · Події, заняття та пригоди в Брно']
+ ['cs','Aliaksei Chareshneu · Zážitky, výuka a akce v Brně'],
+ ['en','Aliaksei Chareshneu · Experiences, lessons and events in Brno'],
+ ['ru','Aliaksei Chareshneu · События, занятия и приключения в Брно'],
+ ['uk','Aliaksei Chareshneu · Події, заняття та пригоди в Брно']
 ]){
  test('Homepage browser tab title is localized: '+language,async({page})=>{
   await page.route(ENDPOINT,r=>r.fulfill({status:200,contentType:'application/json',headers:{'Access-Control-Allow-Origin':'*'},body:'{"events":[]}'}));

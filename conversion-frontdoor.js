@@ -37,6 +37,12 @@
       walkers:['BrnoWalkers','Походи · екскурсії · ігри','Обрати пригоду']}
   };
 
+  var TRIPTYCH_COPY = {
+    cs:{Walkers:['Výlety a procházky','BrnoWalkers','Město i příroda pěšky.'],Druzina:['Družina Moravy','Historický šerm','Do pohybu i bez zkušeností.'],Academy:['Akademie','Jazyky a doučování','Začněte tím, co se chcete naučit.'],club:'Tréninky pořádá samostatný spolek Družina Moravy, z. s.',more:'O tomto webu'},
+    en:{Walkers:['Hikes and walks','BrnoWalkers','City streets and countryside, on foot.'],Druzina:['Družina Moravy','Historical fencing','Get moving, no experience needed.'],Academy:['Academy','Languages and tutoring','Start with what you want to learn.'],club:'Training is organised by the independent association Družina Moravy, z. s.',more:'About this site'},
+    ru:{Walkers:['Походы и прогулки','BrnoWalkers','По городу и на природе.'],Druzina:['Družina Moravy','Историческое фехтование','Можно начать без опыта.'],Academy:['Академия','Языки и занятия','Начните с того, что хотите освоить.'],club:'Тренировки проводит самостоятельное объединение Družina Moravy, z. s.',more:'Об этом сайте'},
+    uk:{Walkers:['Походи й прогулянки','BrnoWalkers','Містом і на природі.'],Druzina:['Družina Moravy','Історичне фехтування','Можна почати без досвіду.'],Academy:['Академія','Мови й заняття','Почніть із того, чого хочете навчитися.'],club:'Тренування проводить самостійне об’єднання Družina Moravy, z. s.',more:'Про цей сайт'}
+  };
   var LANGS = ['cs', 'en', 'ru', 'uk'];
   var COPY = {
     cs: {eyebrow:'HISTORIE · ZÁŽITKY · ROZVOJ', title:'Co vám dnes',title2:'chybí?',lead:'Chtěli byste více přátel, pohybu, zážitků nebo nových dovedností? Začněte tím, co chcete změnit — ne seznamem služeb.',button:'Vybrat zážitek',under:'JEDNO MÍSTO. MNOHO MOŽNOSTÍ.',dir1:'⚔️ Příběhy a pohyb',dir2:'🥾 Zážitky a setkání',dir3:'🎓 Učení a výsledky',calendarEyebrow:'KALENDÁŘ AKCÍ',calendarTitle:'Nadcházející akce a tréninky',calendarIntro:'Klikněte na den v kalendáři a otevřete podrobnosti, cenu a přihlášku.',all:'Vše',club:'Šerm a historie',walkers:'Výlety a hry',academy:'Jazyky a příprava',loading:'Načítáme aktuální veřejné akce…',offline:'Aktuální seznam se nepodařilo ověřit. Nespoléhejte na staré termíny.',empty:'Na tento měsíc nejsou zveřejněny dostupné akce v této kategorii.',errorTitle:'Termíny zatím nelze ověřit',emptyTitle:'Najděte další příležitost',noEventTitle:'Vyberte den s akcí',noEventDesc:'Vyberte označený den a otevřete podrobnosti.',learnTitle:'Připravte se na svůj cíl',learnDesc:'Čeština, jazyky, přijímačky, maturita, přírodní vědy a IT. Individuální termíny řešíme podle vašeho cíle a dostupnosti — bez smyšlených položek v kalendáři.',learnCta:'Vybrat přípravu',open:'Online přihláška otevřena',contact:'Před účastí kontaktujte pořadatele',planned:'Zatím bez potvrzené přihlášky',book:'Požádat o místo',ask:'Ověřit účast',follow:'Sledovat další termíny',price:'Cena bude potvrzena',free:'Zdarma',date:'Kdy',place:'Kde',priceLabel:'Cena',details:'Více informací',notice:'Odeslání přihlášky neznamená potvrzené místo ani platbu. Pořadatel potvrdí účast zvlášť.',photo:'Ilustrační fotografie podobné aktivity',calendarNote:'Časy: Europe/Prague. Veřejné akce jsou z katalogu; pravidelné pondělky jsou pouze orientační a vyžadují písemné potvrzení.',back:'Starší informace',privacy:'Soukromí a bezpečnost',controller:'Organizátora a podmínky ověříte u konkrétní akce.',liveCalendar:'Veřejný kalendář',today:'Dnes',prev:'Předchozí měsíc',next:'Další měsíc',close:'Zavřít podrobnosti akce'},
@@ -181,8 +187,8 @@
   }
   var html = [
     '<div id="imperion-frontdoor">',
-    '<header class="fd-header"><div class="fd-shell fd-header-inner">',
-      '<a class="fd-logo" href="#imperion-frontdoor"><span class="fd-logo-mark" aria-hidden="true">⚔</span><span class="fd-logo-text"><strong>IMPERION</strong><small>HISTORIE · ZÁŽITKY · ROZVOJ</small></span></a>',
+    '<header class="fd-header fd-personal-header"><div class="fd-shell fd-header-inner">',
+      '<a class="fd-logo" href="#imperion-frontdoor"><span class="fd-logo-text"><strong>Aliaksei Chareshneu</strong></span></a>',
       '<nav class="fd-nav" id="fdNav" aria-label="Primary navigation">',
       '<a id="fdNavHome" href="#imperion-frontdoor"></a><a id="fdNavEvents" href="#impr-calendar"></a><a id="fdNavAcademy" href="academy/"></a>',
       '<a id="fdNavClub" href="druzina/"></a><a id="fdNavWalkers" href="walkers/"></a><a id="fdNavAbout" href="about/?lang=cs"></a>',
@@ -191,39 +197,27 @@
       '<button type="button" data-fd-language="cs">CZ</button><button type="button" data-fd-language="en">EN</button><button type="button" data-fd-language="ru">RU</button><button type="button" data-fd-language="uk">UA</button>',
       '</div></div></header>',
     '<main>',
-      '<section class="fd-hero" aria-label="Welcome">',
-        '<div class="fd-mosaic fd-photo-shadows" aria-hidden="true"></div>',
-        '<div class="fd-shell fd-hero-inner">',
-          '<div class="fd-eyebrow" id="fdEyebrow"></div>',
-          '<h1><span id="fdHero1" style="color:#fffdf3"></span> <span id="fdHero2"></span></h1>',
-          '<p class="fd-lede" id="fdLead"></p>',
-          '<p class="fd-value-now" id="fdValueNow"></p>',
-          '<p class="fd-value-then" id="fdValueThen"></p>',
-          '<div class="fd-hero-actions">',
+      '<section class="fd-hero fd-personal-hero" aria-labelledby="fdPersonalTitle">',
+        '<h1 class="fd-visually-hidden" id="fdPersonalTitle">Aliaksei Chareshneu</h1>',
+        '<picture class="fd-triptych-art" aria-hidden="true">',
+          '<source media="(max-width:767px)" srcset="images/atlas/aliaksei/home-triptych-phone.webp">',
+          '<img src="images/atlas/aliaksei/home-triptych-desktop.webp" width="1440" height="680" alt="" fetchpriority="high" decoding="async">',
+        '</picture>',
+        '<nav class="fd-visual-grid fd-triptych-grid" id="fdVisualGrid" aria-label="Vyberte si směr">',
+          '<a class="fd-visual-tile fd-triptych-title" id="fdVisualWalkers" href="#brnowalkers"><span class="fd-triptych-copy"><small id="fdTopicWalkers">BrnoWalkers</small><strong id="fdVisualWalkersTitle">Výlety a procházky</strong><span id="fdTriptychWalkers"></span></span><i aria-hidden="true">↓</i></a>',
+          '<a class="fd-visual-tile fd-triptych-title" id="fdVisualDruzina" href="#druzina-moravy"><span class="fd-triptych-copy"><small id="fdTopicDruzina">Historický šerm</small><strong id="fdVisualDruzinaTitle">Družina Moravy</strong><span id="fdTriptychDruzina"></span></span><i aria-hidden="true">↓</i></a>',
+          '<a class="fd-visual-tile fd-triptych-title" id="fdVisualAcademy" href="#akademie"><span class="fd-triptych-copy"><small id="fdTopicAcademy">Jazyky a doučování</small><strong id="fdVisualAcademyTitle">Akademie</strong><span id="fdTriptychAcademy"></span></span><i aria-hidden="true">↓</i></a>',
+        '</nav>',
+      '</section>',
+      '<div class="fd-journey-stories fd-shell">',
+        '<section class="fd-story" id="brnowalkers" tabindex="-1" aria-labelledby="fdStoryWalkers"><h2 id="fdStoryWalkers"></h2><p id="fdVisualWalkersSub"></p><a id="fdVisualWalkersAction" href="walkers/?lang=cs"></a></section>',
+        '<section class="fd-story" id="druzina-moravy" tabindex="-1" aria-labelledby="fdStoryDruzina"><h2 id="fdStoryDruzina"></h2><p id="fdVisualDruzinaSub"></p><p id="fdDruzinaOperator" class="fd-story-note"></p><a id="fdVisualDruzinaAction" href="druzina/?lang=cs"></a></section>',
+        '<section class="fd-story" id="akademie" tabindex="-1" aria-labelledby="fdStoryAcademy"><h2 id="fdStoryAcademy"></h2><p id="fdVisualAcademySub"></p><a id="fdVisualAcademyAction" href="academy/?lang=cs"></a></section>',
+        '<div class="fd-journey-shortcuts fd-hero-actions">',
           '<a class="fd-hero-cta" id="fdHeroCta" href="#impr-calendar"><span aria-hidden="true">▦</span><span class="fd-hero-cta-copy"><strong id="fdHeroLabel"></strong><small id="fdHeroSub"></small></span></a>',
           '<a class="fd-hero-academy" id="fdAcademyCta" href="academy/?lang=cs"><span class="fd-academy-symbol" aria-hidden="true">🎓</span><span class="fd-academy-copy"><strong id="fdAcademyLabel"></strong><small id="fdAcademyNote"></small></span></a>',
-          '</div>',
-          '<nav class="fd-visual-grid" id="fdVisualGrid" aria-label="Choose your direction">',
-            '<a class="fd-visual-tile fd-visual-academy" id="fdVisualAcademy" href="academy/?lang=cs">',
-              '<img src="images/hero-scholar.webp" width="540" height="680" alt="" loading="eager" decoding="async">',
-              '<span class="fd-visual-icon" aria-hidden="true"></span>',
-              '<span class="fd-visual-content"><strong id="fdVisualAcademyTitle">Academy</strong><small id="fdVisualAcademySub"></small><em id="fdVisualAcademyAction"></em></span>',
-            '</a>',
-            '<a class="fd-visual-tile fd-visual-druzina" id="fdVisualDruzina" href="druzina/?lang=cs">',
-              '<img src="images/druzina_train.webp" width="480" height="640" alt="" loading="eager" decoding="async">',
-              '<span class="fd-visual-icon" aria-hidden="true"></span>',
-              '<span class="fd-visual-content"><strong id="fdVisualDruzinaTitle">Družina Moravy</strong><small id="fdVisualDruzinaSub"></small><em id="fdVisualDruzinaAction"></em></span>',
-            '</a>',
-            '<a class="fd-visual-tile fd-visual-walkers" id="fdVisualWalkers" href="walkers/?lang=cs">',
-              '<img src="images/walkers_group.webp" width="640" height="480" alt="" loading="eager" decoding="async">',
-              '<span class="fd-visual-icon" aria-hidden="true"></span>',
-              '<span class="fd-visual-content"><strong id="fdVisualWalkersTitle">BrnoWalkers</strong><small id="fdVisualWalkersSub"></small><em id="fdVisualWalkersAction"></em></span>',
-            '</a>',
-          '</nav>',
-          '<div class="fd-hero-topics" aria-hidden="true"><span id="fdDir1"></span><span id="fdDir2"></span><span id="fdDir3"></span></div>',
         '</div>',
-        '<div class="fd-hero-bottom" id="fdUnder"></div>',
-      '</section>',
+      '</div>',
       '<section class="fd-section" id="impr-calendar" tabindex="-1">',
         '<div class="fd-shell">',
           '<div class="fd-topline"><div><div class="fd-eyebrow" id="fdCalEyebrow"></div><h2 id="fdCalTitle"></h2></div><p id="fdCalIntro"></p></div>',
@@ -268,9 +262,16 @@
           '<p class="fd-cal-note" id="fdNotice" style="margin-top:19px"></p>',
         '</div>',
       '</section>',
+      '<details class="fd-home-context fd-shell">',
+        '<summary id="fdHomeContextToggle"></summary>',
+        '<p id="fdEyebrow"></p>',
+        '<h2><span id="fdHero1"></span> <span id="fdHero2"></span></h2>',
+        '<p id="fdLead"></p><p id="fdValueNow"></p><p id="fdValueThen"></p>',
+        '<p id="fdUnder"></p><div hidden><span id="fdDir1"></span><span id="fdDir2"></span><span id="fdDir3"></span></div>',
+      '</details>',
     '</main>',
     '<footer class="fd-footer"><div class="fd-shell fd-footer-inner"><span>© 2026 · Družina Moravy, z. s. · BrnoWalkers · Aliaksei Chareshneu OSVČ</span>',
-    '<div class="fd-footer-links"><a href="calendar/" id="fdFooterCalendar"></a><a href="register/privacy/" id="fdFooterPrivacy"></a><a href="academy/" id="fdFooterInfo"></a></div></div></footer>',
+    '<div class="fd-footer-links"><a href="calendar/" id="fdFooterCalendar"></a><a href="register/privacy/" id="fdFooterPrivacy"></a><a href="academy/" id="fdFooterInfo"></a><a href="corporate/" id="fdFooterCorporate"></a></div></div></footer>',
     '</div>'
   ].join('');
   document.body.insertAdjacentHTML('afterbegin',html);
@@ -452,11 +453,11 @@
   function applyLanguage() {
     document.documentElement.lang=lang;
     document.title=({
-      cs:'IMPERION · Zážitky, výuka a akce v Brně',
-      en:'IMPERION · Experiences, lessons and events in Brno',
-      ru:'IMPERION · События, занятия и приключения в Брно',
-      uk:'IMPERION · Події, заняття та пригоди в Брно'
-    })[lang]||'IMPERION · Brno';
+      cs:'Aliaksei Chareshneu · Zážitky, výuka a akce v Brně',
+      en:'Aliaksei Chareshneu · Experiences, lessons and events in Brno',
+      ru:'Aliaksei Chareshneu · События, занятия и приключения в Брно',
+      uk:'Aliaksei Chareshneu · Події, заняття та пригоди в Брно'
+    })[lang]||'Aliaksei Chareshneu · Brno';
     [['fdEyebrow','eyebrow'],['fdHero1','title'],['fdHero2','title2'],['fdLead','lead'],['fdUnder','under'],['fdDir1','dir1'],['fdDir2','dir2'],['fdDir3','dir3'],['fdCalEyebrow','calendarEyebrow'],['fdCalTitle','calendarTitle'],['fdCalIntro','calendarIntro'],['fdCalNote','calendarNote'],['fdNotice','notice'],['fdFooterCalendar','liveCalendar'],['fdFooterPrivacy','privacy'],['fdFooterInfo','back']].forEach(function(pair){label(pair[0],pair[1]);});
     el('fdValueNow').textContent=VALUE_HOME[lang][0];
     el('fdValueThen').textContent=VALUE_HOME[lang][1];
@@ -468,19 +469,27 @@
     // The Academy landing page and catalogue both support CS/EN/RU/UK.
     el('fdAcademyCta').href='academy/?lang='+encodeURIComponent(lang);
     var vcopy=VISUAL_COPY[lang]||VISUAL_COPY.en;
+    var paths=TRIPTYCH_COPY[lang]||TRIPTYCH_COPY.en;
     el('fdVisualGrid').setAttribute('aria-label',vcopy.label);
-    [['academy','Academy','academy/'],['druzina','Druzina','druzina/'],['walkers','Walkers','walkers/']].forEach(function(item){
-      var copy=vcopy[item[0]];
-      el('fdVisual'+item[1]+'Title').textContent=copy[0];
-      el('fdVisual'+item[1]+'Sub').textContent=copy[1];
-      el('fdVisual'+item[1]+'Action').textContent=copy[2];
-      el('fdVisual'+item[1]).href=item[2]+'?lang='+encodeURIComponent(lang);
+    el('fdDruzinaOperator').textContent=paths.club;
+    el('fdHomeContextToggle').textContent=paths.more;
+    [['walkers','Walkers','walkers/'],['druzina','Druzina','druzina/'],['academy','Academy','academy/']].forEach(function(item){
+      var copy=vcopy[item[0]], id=item[1], story=paths[id];
+      el('fdVisual'+id+'Title').textContent=story[0];
+      el('fdStory'+id).textContent=story[0];
+      el('fdTopic'+id).textContent=story[1];
+      el('fdTriptych'+id).textContent=story[2];
+      el('fdVisual'+id+'Sub').textContent=copy[1].replace(/ · /g,' / ');
+      el('fdVisual'+id+'Action').textContent=copy[2]+' →';
+      el('fdVisual'+id+'Action').href=item[2]+'?lang='+encodeURIComponent(lang);
     });
     [['fdNavAcademy','academy/'],['fdNavClub','druzina/'],['fdNavWalkers','walkers/']].forEach(function(pair){el(pair[0]).href=pair[1]+'?lang='+encodeURIComponent(lang);});
     el('fdNavAbout').href='about/?lang='+encodeURIComponent(lang);
     el('fdMoreSummary').textContent=({cs:'Další',en:'More',ru:'Ещё',uk:'Ще'})[lang];
     el('fdNavCorporate').textContent=({cs:'Pro firmy',en:'For business',ru:'Для компаний',uk:'Для компаній'})[lang];
     el('fdNavCorporate').href='corporate/?lang='+encodeURIComponent(lang);
+    el('fdFooterCorporate').textContent=el('fdNavCorporate').textContent;
+    el('fdFooterCorporate').href=el('fdNavCorporate').getAttribute('href');
     [['fdFacetTitle','facet'],['fdUpcomingTitle','upcoming'],['fdUpcomingIntro','upcomingIntro'],['fdAllTitle','allTitle'],['fdAllIntro','allIntro'],['fdReset','reset']].forEach(function(pair){el(pair[0]).textContent=ed(pair[1]);});
     parent.querySelectorAll('[data-fd-city]').forEach(function(btn){btn.textContent=ft('city'+btn.dataset.fdCity.charAt(0).toUpperCase()+btn.dataset.fdCity.slice(1));});
     parent.querySelectorAll('[data-fd-language]').forEach(function(btn){btn.setAttribute('aria-pressed',String(btn.dataset.fdLanguage===lang));});
@@ -652,8 +661,9 @@
   else document.addEventListener('DOMContentLoaded',reveal,{once:true});
   // Incoming links from Start/other pages can arrive with a fragment before
   // this JS-mounted calendar exists. Restore the intended landing position.
-  if(location.hash==='#impr-calendar'){
-    requestAnimationFrame(function(){var target=el('impr-calendar');if(target)target.scrollIntoView({block:'start'});});
+  var entryHash=location.hash.slice(1);
+  if(['impr-calendar','brnowalkers','druzina-moravy','akademie'].indexOf(entryHash)!==-1){
+    requestAnimationFrame(function(){var target=el(entryHash);if(target)target.scrollIntoView({block:'start'});});
   }
   try{
     var controller=new AbortController();var timeout=setTimeout(function(){controller.abort();},10000);
