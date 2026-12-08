@@ -149,7 +149,10 @@ jobs:
         run: node --test tests/imperion-client-care.test.cjs
 
       - name: Verify scoped SocialPublisher and ShortFactory adapters (NO provider calls)
-        run: node --test tests/social-publisher.test.cjs tests/social-community.test.cjs
+        if: ${{ !cancelled() }}
+        run: |
+          git rev-parse HEAD
+          node --test tests/social-publisher.test.cjs tests/social-community.test.cjs
 
       - name: Parse owner Apps Script installer without invoking it
         shell: pwsh
