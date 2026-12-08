@@ -196,7 +196,7 @@ a{color:var(--mint)}button,input,select{font:inherit}button{cursor:pointer}.skip
 <script src="./event-calendar.js?v=20261123ux2"></script>
 <script src="./calendar-standalone.js"></script>
 <script src="./vendor/qrcode.min.js"></script>
-<script src="./training-payment.js?v=20261204pdf10"></script>
+<script src="./training-payment.js?v=20261208manual1"></script>
 <script>
 'use strict';
 const ENDPOINT='https://cmrknyhnnehyjpreehcf.supabase.co/functions/v1/imperion-register';
@@ -477,6 +477,7 @@ function showReceipt(eventData,body,payload){
  const records=[[dict.event,eventData?eventTitle(eventData):body.eventId],[dict.email,body.email]];
  if(eventData){records.splice(1,0,[dict.date,eventDate(eventData)],[dict.place,eventVenue(eventData)||dict.pending],
    [dict.price,payload.quotedTotalCzk!==undefined?String(payload.quotedTotalCzk)+' Kč':(window.ImperionTrainingPayment?.catalogPrice(eventData,lang)||(eventData.price_verified===true?(eventData.price_czk===0?t('free'):String(eventData.price_czk)+' Kč'):t('payment')))]);}
+ if(window.ImperionTrainingPayment?.manualDecemberTraining(eventData)){const p=records.find(row=>row[0]===dict.price);if(p)p[1]=window.ImperionTrainingPayment.catalogPrice(eventData,lang);}
  if(eventData?.event_id===BW_PAID_TOUR_ID){const p=records.find(row=>row[0]===dict.price);if(p)p[1]=bwPaidTourCopy().price;}
  if(payload.reference)records.unshift([dict.reference,payload.reference]);
  const h=document.createElement('h3');h.textContent=dict.title;el.appendChild(h);
@@ -627,6 +628,6 @@ $('retry').addEventListener('click',loadEvents);
 setLang(lang);updateGuardian();loadEvents();
 </script>
 <script>if(Date.now()>Date.parse('2026-11-04T00:00:00+01:00')){const e=document.getElementById('bw-cancel-20261028');if(e)e.remove();}</script>
-<script src="./multi-cart.js?v=20261204pdf11"></script>
+<script src="./multi-cart.js?v=20261208manual1"></script>
 </body>
 </html>
