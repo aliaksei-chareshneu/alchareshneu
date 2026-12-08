@@ -84,6 +84,8 @@ jobs:
           test -s _pages/images/icon-druzina.svg
           test -s _pages/images/icon-walkers.svg
           test -s _pages/conversion-frontdoor.css
+          test -s _pages/images/atlas/aliaksei/home-triptych-desktop.webp
+          test -s _pages/images/atlas/aliaksei/home-triptych-phone.webp
           test -s _pages/imperion-cinematic-site.css
           grep -Fq 'data-imperion-design' _pages/academy/index.html
           grep -Fq 'data-imperion-design' _pages/walkers/index.html
@@ -126,7 +128,7 @@ jobs:
           test -s _pages/academy/academy-goals.css
           test -s _pages/images/frontdoor-fighter-shadows.svg
           test -s _pages/images/imperion-hero-cinematic-20261112.webp
-          grep -Fq 'conversion-frontdoor.js?v=20261122-raif2' _pages/index.html
+          grep -Fq 'conversion-frontdoor.js?v=20261208-triptych' _pages/index.html
           grep -Fq 'CZ9755000000007804336003' _pages/conversion-frontdoor.js
           if grep -Fq 'revolut.me/aliaksj5pq' _pages/walkers/index.html; then
             echo "Legacy Revolut payment route present in published BrnoWalkers"
@@ -267,13 +269,18 @@ jobs:
           set -euo pipefail
           base="https://aliaksei-chareshneu.github.io/alchareshneu"
           page="$(mktemp)"; style="$(mktemp)"; logic="$(mktemp)"
-          trap 'rm -f "$page" "$style" "$logic"' EXIT
+          desktop="$(mktemp)"; phone="$(mktemp)"
+          trap 'rm -f "$page" "$style" "$logic" "$desktop" "$phone"' EXIT
           ok=0
           for attempt in 1 2 3 4 5 6 7 8; do
             if curl -fsSL --max-time 20 "$base/?v=$GITHUB_SHA" -o "$page" \
               && curl -fsSL --max-time 20 "$base/conversion-frontdoor.css?v=$GITHUB_SHA" -o "$style" \
               && curl -fsSL --max-time 20 "$base/conversion-frontdoor.js?v=$GITHUB_SHA" -o "$logic" \
-              && grep -Fq 'conversion-frontdoor.js?v=20261122-raif2' "$page" \
+              && curl -fsSL --max-time 20 "$base/images/atlas/aliaksei/home-triptych-desktop.webp?v=$GITHUB_SHA" -o "$desktop" \
+              && curl -fsSL --max-time 20 "$base/images/atlas/aliaksei/home-triptych-phone.webp?v=$GITHUB_SHA" -o "$phone" \
+              && cmp -s "$desktop" "images/atlas/aliaksei/home-triptych-desktop.webp" \
+              && cmp -s "$phone" "images/atlas/aliaksei/home-triptych-phone.webp" \
+              && grep -Fq 'conversion-frontdoor.js?v=20261208-triptych' "$page" \
               && grep -Fq 'CZ9755000000007804336003' "$logic" \
               && grep -Fq 'imperion-frontdoor' "$style" \
               && grep -Fq "imperion-register" "$logic"; then
