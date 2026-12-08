@@ -1,4 +1,5 @@
 import { quoteStarter4 } from './cart-packages.mjs';
+import { isMemberTraining, trainingAccountError } from './training-account.mjs';
 /* Multi-event RSVP / same-legal-seller bank quote for the existing register endpoint.
  * Private token + service-role-only DB; one transfer is NEVER offered across controllers.
  * Bank proof is not bank settlement or a seat reservation. */
@@ -21,7 +22,7 @@ export async function handleCart(body, proof, req, d) {
     let buyer, entries;
     try {
       if (!Array.isArray(body.eventIds) || body.eventIds.length<1 || body.eventIds.length>8 ||
-          new Set(body.eventIds).size!==body.eventIds.length || body.safety!==true)
+          new Set(body.eventIds).size!==body.eventIds.length)
         throw Error('invalid_cart');
       if (!body.eventIds.every(id=>typeof id==='string'&&/^[A-Za-z0-9-]{2,100}$/.test(id)))
         throw Error('invalid_event');
@@ -48,6 +49,26 @@ export async function handleCart(body, proof, req, d) {
     } catch {return answer({error:'please_check_required_fields'},400);}
     if (originIp && !(await allow('cart_ip',originIp,10)))
       return answer({error:'too_many_requests'},429);
+    let reuseSafety=false;
+    if(d.memberGate){
+      // Never trust a client-supplied category, controller or member UUID.
+      const eventRows=await api.from('imperion_rsvp_events').select('event_id,community,category,price_czk')
+        .in('event_id',entries.map(entry=>entry.eventId));
+      if(eventRows.error)return answer({error:'temporarily_unavailable'},503);
+      if(eventRows.data?.length!==entries.length)return answer({error:'event_not_available'},409);
+      buyer.memberGate=true;
+      if(eventRows.data.some(isMemberTraining)){
+        const member=await d.resolveMember(),error=trainingAccountError(member,buyer.email);
+        if(error)return answer({error},error==='training_account_required'?401:403);
+        buyer.memberUserId=member.id;
+        reuseSafety=buyer.age==='adult'&&eventRows.data.every(isMemberTraining);
+        // The current paid training intake is one event + atomic uploaded PDF.
+        // Old carts may be resumed below; do not create a code-only paid reservation.
+        if(buyer.rsvp!=='NO'&&eventRows.data.some(e=>isMemberTraining(e)&&Number(e.price_czk)>0))
+          return answer({error:'payment_pdf_required'},400);
+      }
+    }
+    if(body.safety!==true&&!reuseSafety)return answer({error:'please_check_required_fields'},400);
     if (!(await allow('cart_email',buyer.email,5)))
       return answer({error:'too_many_requests'},429);
     const cartToken = generateResumeToken();
@@ -63,8 +84,8 @@ export async function handleCart(body, proof, req, d) {
     }
     const result = await api.rpc('imperion_rsvp_cart_create',{p_cart:buyer,p_items:entries});
     if (result.error) {
-      const code=String(result.error.message||'').match(/(already_registered|event_not_available|package_requires_authorization|invalid_cart_size)/)?.[1]||'cart_unavailable';
-      return answer({error:code},code==='already_registered'||code==='event_not_available'?409:503);
+      const code=String(result.error.message||'').match(/(training_account_required|payment_pdf_required|already_registered|event_not_available|package_requires_authorization|invalid_cart_size)/)?.[1]||'cart_unavailable';
+      return answer({error:code},code==='training_account_required'?401:code==='payment_pdf_required'?400:code==='already_registered'||code==='event_not_available'?409:503);
     }
     return answer({ok:true,status:'RECEIVED_UNCONFIRMED',confirmed:false,
       cartId:result.data.cartId,cartToken,controller:result.data.controller,
@@ -87,6 +108,18 @@ export async function handleCart(body, proof, req, d) {
   if(lookup.error)return answer({error:'temporarily_unavailable'},503);
   const cart=lookup.data;
   if(!cart)return answer({error:'invalid_cart_code'},400);
+  if(d.memberGate){
+    const owned=await api.from('imperion_rsvp_submissions').select('member_user_id')
+      .eq('cart_id',cartId).not('member_user_id','is',null).limit(9);
+    if(owned.error)return answer({error:'temporarily_unavailable'},503);
+    if(owned.data?.length){
+      const member=await d.resolveMember();
+      for(const row of owned.data){
+        const error=trainingAccountError(member,email,row.member_user_id,false);
+        if(error)return answer({error},error==='training_account_required'?401:403);
+      }
+    }
+  }
   if(action==='cart_status')return answer({ok:true,confirmed:false,
     paymentEvidenceStatus:cart.payment_evidence_status,
     bankVerified:!!cart.bank_verified_at,bookingConfirmed:false});

@@ -7,10 +7,24 @@ import { createClient } from 'npm:@supabase/supabase-js@2.112.3';
 import { verifiedBankIban, createTrainingSpd } from './training-qr.mjs';
 import { inspectPaymentPdf } from './payment-pdf-review.mjs';
 import { handleCart } from './cart.mjs';
+import { handleTrainingAccount, isMemberTraining, resolveTrainingAccount, trainingAccountError } from './training-account.mjs';
 
 const ALLOWED_ORIGIN = 'https://aliaksei-chareshneu.github.io';
 const SERVICE_URL = Deno.env.get('SUPABASE_URL') || '';
 const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
+const PUBLIC_KEY = Deno.env.get('SUPABASE_ANON_KEY') || '';
+// Stage the controller, migration and verified email/password flow before turning this on.
+const MEMBER_GATE = Deno.env.get('DRUZINA_ACCOUNTS_REQUIRED_ENABLED') === 'YES';
+const MEMBER_PREVIEW = Deno.env.get('DRUZINA_ACCOUNTS_PREVIEW_ENABLED') === 'YES';
+const MEMBER_REDIRECT = ALLOWED_ORIGIN + '/alchareshneu/druzina/ucet/';
+const createPublicAuth = () => SERVICE_URL && PUBLIC_KEY ? createClient(SERVICE_URL, PUBLIC_KEY, {
+  auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, flowType: 'implicit' },
+}).auth : null;
+async function accountAuthRequest(path:string,method:string,body:object,bearer?:string){
+  const headers:Record<string,string>={apikey:PUBLIC_KEY,'Content-Type':'application/json'};
+  if(bearer)headers.Authorization='Bearer '+bearer;
+  return fetch(SERVICE_URL+'/auth/v1/'+path,{method,headers,body:JSON.stringify(body),signal:AbortSignal.timeout(10000)});
+}
 const controller = new TextEncoder();
 const api = SERVICE_URL && SERVICE_KEY ? createClient(SERVICE_URL, SERVICE_KEY, {
   auth: { persistSession: false, autoRefreshToken: false },
@@ -26,7 +40,7 @@ function headers(origin: string | null): Record<string,string> {
   if (origin === ALLOWED_ORIGIN) {
     common['Access-Control-Allow-Origin'] = ALLOWED_ORIGIN;
     common['Access-Control-Allow-Methods'] = 'GET, POST, OPTIONS';
-    common['Access-Control-Allow-Headers'] = 'content-type';
+    common['Access-Control-Allow-Headers'] = 'content-type, authorization';
     common['Access-Control-Max-Age'] = '600';
   }
   return common;
@@ -241,6 +255,19 @@ function registrationStillOpen(eventId: string, atMs: number = Date.now()): bool
   return cutoff === undefined || (Number.isFinite(cutoff) && atMs < cutoff);
 }
 
+// The public catalogue must not serialize the exact regular HEMA meeting point.
+// Keep the original event untouched for private organizer workflows and quotes.
+const PUBLIC_HEMA_MEETING = 'Místo srazu sdělíme po potvrzení registrace.';
+function publicHemaMeetingFields(event:{event_id:string;venue:string|null;public_note:string|null}){
+  if (!/^PUB-HEMA-\d{8}$/.test(event.event_id)) return {};
+  const note=event.public_note;
+  const folded=String(note??'').normalize('NFKD').replace(/\p{M}|\p{Cf}/gu,'').toLowerCase();
+  // Notes are unstructured. Replace a sensitive note in full instead of trying
+  // to extract an address or map link; preserve unrelated verified notes.
+  const sensitive=/dukelsk|(?:^|[^\d])157\s*(?:[\s\/-]|%2f|[–—])+\s*44(?:$|[^\d])/u.test(folded);
+  return {venue:PUBLIC_HEMA_MEETING,public_note:sensitive?PUBLIC_HEMA_MEETING:note};
+}
+
 Deno.serve(async (req:Request):Promise<Response>=>{
   const origin=req.headers.get('origin');
   if (req.method === 'OPTIONS') return origin===ALLOWED_ORIGIN
@@ -257,8 +284,8 @@ Deno.serve(async (req:Request):Promise<Response>=>{
     return reply({events:(data||[]).filter(e=>registrationStillOpen(e.event_id)).map(e=>{
       const {training_payment_recipient,training_payment_account,
         osvc_payment_recipient,osvc_payment_account,...safe}=e;
-      return {...safe,trainingPayment:publicTrainingQuote(e)||publicOsVcQuote(e)};
-    }),version:'2026-11-19-event-checkout-v2',bookingConfirmed:false},200,origin);
+      return {...safe,...publicHemaMeetingFields(e),trainingPayment:publicTrainingQuote(e)||publicOsVcQuote(e)};
+    }),trainingAccountRequired:MEMBER_GATE,version:'2026-11-19-event-checkout-v2',bookingConfirmed:false},200,origin);
   }
   // POST requires a real browser origin. A non-browser script can forge it,
   // so we also validate strictly and rate-limit server-side.
@@ -281,6 +308,15 @@ Deno.serve(async (req:Request):Promise<Response>=>{
     }else throw new Error('type');
     if(!body||typeof body!=='object'||Array.isArray(body))throw new Error('type');
   }catch{return reply({error:'invalid_request'},400,origin);}
+  let account: ReturnType<typeof resolveTrainingAccount> | undefined;
+  const resolveMember = () => account ??= resolveTrainingAccount(api!.auth,req.headers.get('authorization'));
+  if (['training_account_login','training_account_signup','training_account_history','training_account_claim','training_account_accept_safety','training_account_recovery_start','training_account_recovery_finish'].includes(String(body.action||''))) {
+    const ip=String(req.headers.get('cf-connecting-ip')||req.headers.get('x-real-ip')||
+      req.headers.get('x-forwarded-for')||'').split(',')[0].trim().slice(0,100);
+    return await handleTrainingAccount(body,{
+      api,allow,resolve:resolveMember,reply:(json:object,status:number)=>reply(json,status,origin),
+      publicAuth:body.action==='training_account_login'||body.action==='training_account_signup'?createPublicAuth():null,redirectTo:MEMBER_REDIRECT,authRequest:SERVICE_URL&&PUBLIC_KEY?accountAuthRequest:null,enabled:MEMBER_GATE||MEMBER_PREVIEW,ip,tokenHash,safeName});
+  }
   if (body.website) return reply({ok:true,status:'RECEIVED'},200,origin); // anti-bot honeypot
   // Multi-event carts reuse the same private RSVP endpoint and service-role security envelope.
   if (['cart_submit','cart_quote','cart_proof','cart_status'].includes(String(body.action||''))) {
@@ -288,7 +324,7 @@ Deno.serve(async (req:Request):Promise<Response>=>{
       safeEnum,text,campaignCode,discoveryCode,allow,tokenHash,
       generateResumeToken,generateVariableSymbol,osvcQuote,
       verifiedBankIban,createTrainingSpd,pdfInfo,inspectPaymentPdf,
-      OSVC_PROOF_BUCKET,EVENT_COLS});
+      OSVC_PROOF_BUCKET,EVENT_COLS,memberGate:MEMBER_GATE,resolveMember});
   }
   // Reusable read-only status credential. Distinct from the one-use upload code.
   // Never return names, account details, proof content or bank movements.
@@ -305,12 +341,16 @@ Deno.serve(async (req:Request):Promise<Response>=>{
       return reply({error:'too_many_requests'},429,origin);
     const h=await tokenHash(code);
     const {data,error}=await api.from('imperion_rsvp_submissions')
-      .select('payment_evidence_status,bank_verified_at')
+      .select('payment_evidence_status,bank_verified_at'+(MEMBER_GATE?',member_user_id':''))
       .eq('event_id',eid).eq('email',email).eq('first_name',first)
       .eq('last_name',last).eq('payment_status_token_hash',h)
       .gt('retention_until',new Date().toISOString()).maybeSingle();
     if(error)return reply({error:'temporarily_unavailable'},503,origin);
     if(!data)return reply({error:'invalid_payment_code'},400,origin);
+    if(MEMBER_GATE&&(data as any).member_user_id){
+      const error=trainingAccountError(await resolveMember(),email,(data as any).member_user_id,false);
+      if(error)return reply({error},error==='training_account_required'?401:403,origin);
+    }
     return reply({ok:true,paymentEvidenceStatus:data.payment_evidence_status,
       bankVerified:!!data.bank_verified_at,
       confirmed:false},200,origin); // PDF is not bank proof or a seat confirmation
@@ -394,7 +434,6 @@ Deno.serve(async (req:Request):Promise<Response>=>{
     v.eventId=text(body.eventId,100);
     if (!/^[A-Za-z0-9-]{2,100}$/.test(v.eventId)) throw new Error('event');
     if (age==='under18' && (v.guardianName||'').length<3) throw new Error('guardian');
-    if (body.safety!==true) throw new Error('safety');
     if (age==='under18') v.photo='NO';
   } catch {return reply({error:'please_check_required_fields'},400,origin);}
   if (!registrationStillOpen(v.eventId)) return reply({error:'event_not_available'},400,origin);
@@ -408,6 +447,18 @@ Deno.serve(async (req:Request):Promise<Response>=>{
   if (!event) return reply({error:'event_not_available'},400,origin);
   if (event.contact_activity && !/\/druzina\/(safety|rules)\//.test(String(event.rules_url)))
     return reply({error:'event_not_available'},400,origin);
+  const resumeToken=String(body.paymentResumeToken||'').trim();
+  const action=String(body.action||'submit');
+  if(!['submit','quote','manual_proof','new_hema_proof'].includes(action))return reply({error:'invalid_request'},400,origin);
+  let memberId:string|null=null;
+  if(MEMBER_GATE&&isMemberTraining(event)&&!resumeToken&&['submit','new_hema_proof'].includes(action)){
+    const member=await resolveMember();
+    const error=trainingAccountError(member,v.email);
+    if(error)return reply({error},error==='training_account_required'?401:403,origin);
+    memberId=member!.id;
+  }
+  if(body.safety!==true&&!(memberId&&v.age==='adult'))
+    return reply({error:'please_check_required_fields'},400,origin);
   const ip=String(req.headers.get('cf-connecting-ip')||req.headers.get('x-real-ip')||
     req.headers.get('x-forwarded-for')||'').split(',')[0].trim().slice(0,100);
   if (ip && !(await allow('ip',ip,12))) return reply({error:'too_many_requests'},429,origin);
@@ -428,9 +479,6 @@ Deno.serve(async (req:Request):Promise<Response>=>{
       isOsVc?(isOsVcHema?['STANDARD','SENIOR']:['STANDARD']):['STANDARD','SENIOR','STARTER4']) as TrainingTier;}
     catch{return reply({error:'invalid_training_tier'},400,origin);}
   }
-  const resumeToken=String(body.paymentResumeToken||'').trim();
-  const action=String(body.action||'submit');
-  if(!['submit','quote','manual_proof','new_hema_proof'].includes(action))return reply({error:'invalid_request'},400,origin);
   if(resumeToken&&!/^[A-Za-z0-9_-]{43}$/.test(resumeToken))
     return reply({error:'invalid_payment_code'},400,origin);
   if((action==='quote'||action==='manual_proof')&&!resumeToken)
@@ -470,6 +518,7 @@ Deno.serve(async (req:Request):Promise<Response>=>{
       rsvp_status:'YES',safety_acknowledged:true,safety_version:'2026-10-25-v1',
       photo_choice:v.photo,marketing_requested:false,data_controller:'Aliaksei Chareshneu (OSVČ)',
       osvc_personal_consent_at:now,language:v.locale,retention_until:expires,
+      ...(memberId?{member_user_id:memberId}:{}),
       discovery_source:v.discovery,utm_source:v.utmSource,utm_medium:v.utmMedium,utm_campaign:v.utmCampaign,
       training_requested_tier:String(body.trainingTier||'STANDARD'),
       payment_pdf_path:pdfPath,payment_pdf_sha256:hash,payment_evidence_status:'PROOF_RECEIVED',
@@ -500,13 +549,17 @@ Deno.serve(async (req:Request):Promise<Response>=>{
       return reply({error:'payment_not_open'},409,origin);
     const hashed=await tokenHash(resumeToken);
     const lookup=await api.from('imperion_rsvp_submissions')
-      .select('id,created_at,data_controller,training_requested_tier,training_authorized_tier,training_authorized_at,osvc_authorized_at,osvc_personal_consent_at,payment_variable_symbol')
+      .select('id,created_at,data_controller,training_requested_tier,training_authorized_tier,training_authorized_at,osvc_authorized_at,osvc_personal_consent_at,payment_variable_symbol'+(MEMBER_GATE?',member_user_id':''))
       .eq('event_id',v.eventId).eq('email',v.email).eq('first_name',v.first)
       .eq('last_name',v.last).eq('payment_resume_token_hash',hashed)
       .eq('rsvp_status','YES').eq('payment_evidence_status','NOT_REQUIRED')
       .is('payment_pdf_path',null).maybeSingle();
     if(lookup.error)return reply({error:'temporarily_unavailable'},503,origin);
     if(!lookup.data?.id)return reply({error:'invalid_payment_code'},400,origin);
+    if(MEMBER_GATE&&(lookup.data as any).member_user_id){
+      const error=trainingAccountError(await resolveMember(),v.email,(lookup.data as any).member_user_id,false);
+      if(error)return reply({error},error==='training_account_required'?401:403,origin);
+    }
     const vs=String(lookup.data.payment_variable_symbol||'');
     // Legacy UUID-message-only quotes cannot safely auto-match a Fio VS.
     // Never silently change a previously issued payment reference.
@@ -684,6 +737,7 @@ Deno.serve(async (req:Request):Promise<Response>=>{
       rsvp_status:v.rsvp,safety_acknowledged:true,safety_version:'2026-10-25-v1',
       photo_choice:v.photo,marketing_requested:v.future,data_controller:event.data_controller,
       language:v.locale,retention_until:expiry.toISOString(),
+      ...(memberId?{member_user_id:memberId}:{}),
       discovery_source:v.discovery,utm_source:v.utmSource,
       utm_medium:v.utmMedium,utm_campaign:v.utmCampaign,
       ...((training||isOsVcHema)?{training_requested_tier:trainingTier}:{}),
@@ -721,3 +775,4 @@ Deno.serve(async (req:Request):Promise<Response>=>{
     ...(invite ? {updatesGroupUrl:invite} : {}),
     message:'Your RSVP request was received; the organizer must confirm participation separately.'},200,origin);
 });
+
