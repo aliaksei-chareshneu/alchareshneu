@@ -1,4 +1,17 @@
 User-agent: *
 Allow: /
 
+# AI search crawlers (findability in AI answers)
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: Googlebot
+Allow: /
+
+User-agent: GPTBot
+Allow: /
+
 Sitemap: https://aliaksei-chareshneu.github.io/alchareshneu/sitemap.xml
