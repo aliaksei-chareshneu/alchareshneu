@@ -114,7 +114,6 @@ export function parseTedResponse(body, group, now=new Date()) {
 export function pragueSlot(at=new Date()) {
   const parts=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Prague',weekday:'short',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(at);
   const o=Object.fromEntries(parts.map(p=>[p.type,p.value]));
-  const isWeekday=['Mon','Tue','Wed','Thu','Fri'].includes(o.weekday);
-  const slot=(o.hour==='07'||o.hour==='13')&&o.minute==='20'&&isWeekday;
+  const slot=(o.hour==='07'||o.hour==='13')&&o.minute==='20';
   return {allowed:slot, id:o.year+'-'+o.month+'-'+o.day+'T'+o.hour+':'+o.minute+'@Europe/Prague'};
 }
