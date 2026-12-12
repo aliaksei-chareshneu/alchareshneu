@@ -241,6 +241,19 @@ function registrationStillOpen(eventId: string, atMs: number = Date.now()): bool
   return cutoff === undefined || (Number.isFinite(cutoff) && atMs < cutoff);
 }
 
+// The public catalogue must not serialize the exact regular HEMA meeting point.
+// Keep the original event untouched for private organizer workflows and quotes.
+const PUBLIC_HEMA_MEETING = 'Místo srazu sdělíme po potvrzení registrace.';
+function publicHemaMeetingFields(event:{event_id:string;venue:string|null;public_note:string|null}){
+  if (!/^PUB-HEMA-\d{8}$/.test(event.event_id)) return {};
+  const note=event.public_note;
+  const folded=String(note??'').normalize('NFKD').replace(/\p{M}|\p{Cf}/gu,'').toLowerCase();
+  // Notes are unstructured. Replace a sensitive note in full instead of trying
+  // to extract an address or map link; preserve unrelated verified notes.
+  const sensitive=/dukelsk|(?:^|[^\d])157\s*(?:[\s\/-]|%2f|[–—])+\s*44(?:$|[^\d])/u.test(folded);
+  return {venue:PUBLIC_HEMA_MEETING,public_note:sensitive?PUBLIC_HEMA_MEETING:note};
+}
+
 Deno.serve(async (req:Request):Promise<Response>=>{
   const origin=req.headers.get('origin');
   if (req.method === 'OPTIONS') return origin===ALLOWED_ORIGIN
@@ -257,7 +270,7 @@ Deno.serve(async (req:Request):Promise<Response>=>{
     return reply({events:(data||[]).filter(e=>registrationStillOpen(e.event_id)).map(e=>{
       const {training_payment_recipient,training_payment_account,
         osvc_payment_recipient,osvc_payment_account,...safe}=e;
-      return {...safe,trainingPayment:publicTrainingQuote(e)||publicOsVcQuote(e)};
+      return {...safe,...publicHemaMeetingFields(e),trainingPayment:publicTrainingQuote(e)||publicOsVcQuote(e)};
     }),version:'2026-11-19-event-checkout-v2',bookingConfirmed:false},200,origin);
   }
   // POST requires a real browser origin. A non-browser script can forge it,
