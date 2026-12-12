@@ -1,0 +1,10 @@
+'use strict';
+const assert=require('node:assert/strict');
+const {preview}=require('../ops/imperion-connect-intake.cjs');
+const data={version:'IMP-VOICE-20261109/connect-v3',recipient:'dm',language:'en',purpose:'opportunity_discussion',answers:[[5],[5],[1],[2],[2]],marketingOptIn:false,employmentAssessment:false};
+const pack=p=>'IMPERION Connect\n'+JSON.stringify(p);
+const env={verifiedInbound:true,directParticipantMessage:true,forwarded:false,privacyNoticeVerified:true,processingAuthorityVerified:true,ageOrGuardianGateVerified:true,channel:'telegram',accountKey:'test-account',conversationKey:'test-conversation',messageKey:'test-message',existingContactId:'fixture',controller:'dm',contactController:'dm',receivedAt:'2026-12-03T19:00:00Z',body:pack(data)};
+const r=preview(env);assert.equal(r.status,'REVIEW_PREVIEW_ONLY');assert.equal(r.targetExistingTab,'Druzina_Enrollment_Pipeline');assert.equal(r.write,false);assert.equal(preview(env,new Set([r.sourceKey])).reason,'DUPLICATE');
+for(const patch of [{verifiedInbound:false},{directParticipantMessage:false},{forwarded:true},{privacyNoticeVerified:false},{processingAuthorityVerified:false},{ageOrGuardianGateVerified:false},{stop:true},{optOut:true},{channel:'unknown'},{existingContactId:''},{contactController:'osvc'},{controller:'osvc',contactController:'osvc'},{receivedAt:'now'},{body:pack({...data,marketingOptIn:true})},{body:pack({...data,employmentAssessment:true})},{body:pack({...data,answers:[[7,0],[],[],[],[]]})},{body:pack({...data,answers:[[],[],[],[],[]]})},{body:pack({...data,unexpected:'x'})},{body:'unrelated message'}])assert.equal(preview({...env,...patch}).status,'HOLD');
+const osvc={...env,controller:'osvc',contactController:'osvc',body:pack({...data,recipient:'osvc',answers:[[5],[5],[1],[3],[2]]})};assert.equal(preview(osvc).targetExistingTab,'Leads');assert.equal(preview({...osvc,body:pack({...data,recipient:'osvc'})}).reason,'NONPROFIT_VOLUNTEERING_MISMATCH');
+console.log('Connect private intake preview tests PASS');
