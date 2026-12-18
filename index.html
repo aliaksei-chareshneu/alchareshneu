@@ -8,7 +8,7 @@ nav{max-width:1080px;margin:auto;display:flex;align-items:center;gap:12px;paddin
 .logo{font-weight:900;color:#fff;text-decoration:none}.logo b{color:#d8b96e}.sp{flex:1}nav a{color:#fff;text-decoration:none;font-size:15px}
 .btn{display:inline-block;background:#c9a227;color:#102a47!important;font-weight:800;padding:12px 18px;border-radius:999px;text-decoration:none;border:0;cursor:pointer}
 .btn2{display:inline-block;border:1px solid #d8b96e;color:#fff!important;padding:11px 16px;border-radius:999px;text-decoration:none;font-weight:700}
-.wrap{max-width:1080px;margin:auto;padding:28px 16px 56px}.hero{padding:36px 0 10px}
+.wrap{max-width:1080px;margin:auto;padding:28px 16px 56px}.hero{padding:24px 0 6px}.proof{display:inline-block;background:#173f6d;border:1px solid #d8b96e;border-radius:999px;padding:8px 14px;font-weight:800;color:#f2d57e}.next{background:#12365d;border:2px solid #c9a227;border-radius:18px;padding:18px;margin:16px 0;max-width:760px}.next strong{font-size:24px}
 .kicker{color:#d8b96e;font-weight:800;text-transform:uppercase;letter-spacing:.12em;font-size:13px}
 h1{font-size:clamp(34px,7vw,62px);line-height:1.02;margin:10px 0}h2{font-size:clamp(26px,4vw,38px);margin:40px 0 6px}
 .lead{font-size:20px;max-width:760px;color:#e8eef7}.cta{display:flex;gap:10px;flex-wrap:wrap;margin:22px 0}
@@ -26,20 +26,20 @@ footer{border-top:1px solid #ffffff2b;padding:24px 16px;color:#b9c9dc}.foot{max-
 <main class="wrap">
 <section class="hero"><div class="kicker">Brno · OSVČ · hotová parta · snadný první krok</div>
 <h1>Nemáš s kým?<br>Parta už tu je.</h1>
-<p class="lead">Chceš se hýbat na čerstvém vzduchu a mít hotovou partu?</p>
-<ol class="lead" style="margin:0;padding-left:22px"><li><b>Vyber termín</b> níže a zaregistruj se</li><li><b>Zaplať QR</b>, který ti pošleme hned po registraci — místo je tvoje až po platbě</li><li><b>Přijď</b>, vybavení i lidé už tam budou. Přijít sám je normální</li></ol>
-<div class="cta"><a class="btn" href="#terminy">Vyber termín a zaplať</a>
-<a class="btn2" href="https://m.me/100003011278257?ref=SLUZBY">Messenger</a>
-<a class="btn2" href="https://ig.me/m/druzinamoravy">Instagram</a>
-<a class="btn2" href="mailto:admin@druzinamoravy.cz?subject=SLUZBY%20OSVC">Gmail</a></div>
+<p class="lead">Chceš se hýbat a mít hotovou partu? Přijít sám je normální, vybavení půjčíme zdarma.</p>
+<p class="proof">Sobota 19. 12.: 6 lidí už má zaplaceno</p>
+<div class="next"><strong>Nejbližší trénink: pondělí 21. 12. 2026, 18:00–20:00 · 240 Kč</strong><p>Brno, okolí Nové Zbrojovky. Přesný bod po platbě. Registruj se a QR k platbě pošleme hned; místo je tvoje až po platbě. Zaplať prosím do neděle 20. 12. 20:00.</p>
+<div class="cta" style="margin:10px 0 0"><a class="btn" href="#objednavka" onclick="pick('První trénink, 240 Kč','Pondělí 21. 12. 2026 18:00–20:00')">Registrovat a zaplatit QR</a>
+<a class="btn2" href="https://m.me/100003011278257?ref=TRENINK">Napsat TRÉNINK</a></div></div>
 <p class="muted">Nechceš vyplňovat formulář? <b>Napiš TRÉNINK do komentáře</b> pod příspěvkem nebo do zprávy a ozveme se sami s termínem a QR.</p>
 <img class="heroimg" src="https://druzinamoravy.cz/assets/proof-gym.svg" alt="Skutečný trénink v Brně: lidé se štíty a měkkými zbraněmi">
 <p class="muted">Toto je OSVČ vitrína s cenami a platbou. Spolek Družina Moravy, z. s. má vlastní web <a href="https://druzinamoravy.cz/">druzinamoravy.cz</a> bez cen a bez OSVČ prodeje, jen značka a odkazy sem.</p></section>
 
 <h2 id="terminy">Vyber konkrétní termín</h2><p class="muted">Klikni na termín, formulář se předvyplní. Po odeslání registrace ti okamžitě pošleme QR k platbě zprávou nebo e-mailem, účet veřejně neuvádíme. Místo držíme až po platbě, přesný bod setkání pošleme po platbě.</p>
 <div class="grid">
-<article class="card"><h3>Pondělí 21. 12. 2026, 18:00–20:00</h3><div class="price">240 Kč</div><p>Trénink v Brně, okolí Nové Zbrojovky, dvě hodiny, vybavení v ceně, parta už tam bude.</p><a class="btn" href="#objednavka" onclick="pick('První trénink, 240 Kč','Pondělí 21. 12. 2026 18:00–20:00')">Registrovat a zaplatit</a></article>
-<article class="card"><h3>Sobotní tréninky, 18:00–20:00</h3><div class="price">240 Kč</div><p>Prosincové soboty v Brně, okolí Nové Zbrojovky, dvě hodiny, vybavení v ceně. Konkrétní sobotu upřesni v poznámce formuláře, potvrdíme ji s QR.</p><a class="btn" href="#objednavka" onclick="pick('První trénink, 240 Kč','Sobotní trénink 18:00–20:00 (prosinec 2026)')">Registrovat a zaplatit</a></article>
+<article class="card"><h3>Sobota 19. 12. 2026, 18:00–20:00</h3><div class="price">240 Kč</div><p><b>6 lidí už má zaplaceno.</b> Brno, okolí Nové Zbrojovky, dvě hodiny, vybavení v ceně. Další místo jen po písemném potvrzení a platbě; napiš TRÉNINK ještě dnes 18. 12.</p><a class="btn" href="#objednavka" onclick="pick('První trénink, 240 Kč','Sobota 19. 12. 2026 18:00–20:00')">Zeptat se na místo a zaplatit</a></article>
+<article class="card"><h3>Pondělí 21. 12. 2026, 18:00–20:00</h3><div class="price">240 Kč</div><p>Trénink v Brně, okolí Nové Zbrojovky, dvě hodiny, vybavení v ceně, parta už tam bude. Zaplať do neděle 20. 12. 20:00, místo je tvoje až po platbě.</p><a class="btn" href="#objednavka" onclick="pick('První trénink, 240 Kč','Pondělí 21. 12. 2026 18:00–20:00')">Registrovat a zaplatit</a></article>
+<article class="card"><h3>Středa 23. 12. 2026, 18:00–20:00</h3><div class="price">240 Kč</div><p>Rodinná skupina už je potvrzená. Brno, okolí Nové Zbrojovky, dvě hodiny, vybavení v ceně. Zaplať do pondělí 21. 12. 18:00, místo je tvoje až po platbě.</p><a class="btn" href="#objednavka" onclick="pick('První trénink, 240 Kč','Středa 23. 12. 2026 18:00–20:00')">Registrovat a zaplatit</a></article>
 <article class="card"><h3>Babí lom, sobota 2. 1. 2027</h3><div class="price">390 Kč</div><p>Sraz 09:30 Brno hlavní nádraží, asi 8 km, zpět kolem 14:00. Minimum 4 lidé, předplatba do 31. 12., místo po platbě.</p><a class="btn" href="#objednavka" onclick="pick('Babí lom, 390 Kč','Babí lom sobota 2. 1. 2027, sraz 09:30 Brno hlavní nádraží')">Registrovat a zaplatit</a></article>
 <article class="card"><h3>Babí lom, neděle 3. 1. 2027</h3><div class="price">390 Kč</div><p>Sraz 09:30 Brno hlavní nádraží, asi 8 km, zpět kolem 14:00. Minimum 4 lidé, předplatba do 31. 12., místo po platbě.</p><a class="btn" href="#objednavka" onclick="pick('Babí lom, 390 Kč','Babí lom neděle 3. 1. 2027, sraz 09:30 Brno hlavní nádraží')">Registrovat a zaplatit</a></article>
 </div>
@@ -92,11 +92,13 @@ footer{border-top:1px solid #ffffff2b;padding:24px 16px;color:#b9c9dc}.foot{max-
 <label>Počet lidí<input name="people" type="number" min="1" max="20" value="1"></label>
 <label>Termín<select name="date" id="date">
 <option>Pondělí 21. 12. 2026 18:00–20:00</option>
-<option>Sobotní trénink 18:00–20:00 (prosinec 2026)</option>
+<option>Sobota 19. 12. 2026 18:00–20:00</option>
+<option>Středa 23. 12. 2026 18:00–20:00</option>
 <option>Babí lom sobota 2. 1. 2027, sraz 09:30 Brno hlavní nádraží</option>
 <option>Babí lom neděle 3. 1. 2027, sraz 09:30 Brno hlavní nádraží</option>
 <option>Jiný termín / skupina — upřesním v poznámce</option>
 </select></label>
+<input type="hidden" name="utm_source" id="utm_source"><input type="hidden" name="utm_medium" id="utm_medium"><input type="hidden" name="utm_campaign" id="utm_campaign"><input type="hidden" name="utm_content" id="utm_content"><input type="hidden" name="utm_term" id="utm_term"><input type="hidden" name="source_ref" id="source_ref">
 <label>Promo kód partnera, nepovinné<input name="promo" id="promo"></label>
 <label>Poznámka<textarea name="note" rows="3" placeholder="co by ti první krok usnadnilo"></textarea></label>
 <button class="btn" type="submit">Odeslat registraci a dostat QR</button><div id="pay"></div></form>
@@ -110,11 +112,11 @@ footer{border-top:1px solid #ffffff2b;padding:24px 16px;color:#b9c9dc}.foot{max-
 <a href="https://ig.me/m/druzinamoravy">Instagram</a>
 <a href="mailto:admin@druzinamoravy.cz">admin@druzinamoravy.cz</a></div></footer>
 <script>
-const q=new URLSearchParams(location.search);if(q.get('promo'))document.getElementById('promo').value=q.get('promo');
+const q=new URLSearchParams(location.search);if(q.get('promo'))document.getElementById('promo').value=q.get('promo');['utm_source','utm_medium','utm_campaign','utm_content','utm_term'].forEach(k=>{if(q.get(k))document.getElementById(k).value=q.get(k)});document.getElementById('source_ref').value=document.referrer||'';
 function pick(v,d){document.getElementById('product').value=v;if(d)document.getElementById('date').value=d;document.getElementById('objednavka').scrollIntoView({behavior:'smooth'})}
 document.getElementById('f').addEventListener('submit',e=>{e.preventDefault();const d=new FormData(e.target);
 const p=d.get('product');const price=p.includes('cena ve zprávě')?'cenu pošleme ve zprávě':p.split(', ')[1];
-const text=`SLUZBY objednavka%0AJmeno: ${encodeURIComponent(d.get('name'))}%0AKontakt: ${encodeURIComponent(d.get('contact'))}%0ASluzba: ${encodeURIComponent(p)}%0ALidi: ${encodeURIComponent(d.get('people'))}%0ATermin: ${encodeURIComponent(d.get('date'))}%0APromo: ${encodeURIComponent(d.get('promo')||'-')}%0APoznamka: ${encodeURIComponent(d.get('note')||'-')}`;
+const text=`SLUZBY objednavka%0AJmeno: ${encodeURIComponent(d.get('name'))}%0AKontakt: ${encodeURIComponent(d.get('contact'))}%0ASluzba: ${encodeURIComponent(p)}%0ALidi: ${encodeURIComponent(d.get('people'))}%0ATermin: ${encodeURIComponent(d.get('date'))}%0APromo: ${encodeURIComponent(d.get('promo')||'-')}%0AZdroj: ${encodeURIComponent([d.get('utm_source'),d.get('utm_medium'),d.get('utm_campaign'),d.get('utm_content'),d.get('utm_term')].filter(Boolean).join('/')||d.get('source_ref')||'direct')}%0APoznamka: ${encodeURIComponent(d.get('note')||'-')}`;
 const pay=document.getElementById('pay');pay.style.display='block';
 pay.innerHTML=`<b>Termín: ${d.get('date')}</b><br><b>K platbě: ${price}</b><br>Dokonči registraci jedním kliknutím níže, QR k platbě ti pošleme okamžitě zprávou nebo e-mailem. Místo držíme až po platbě, přesný bod pošleme po platbě.<br><br><a class="btn" href="mailto:admin@druzinamoravy.cz?subject=SLUZBY%20objednavka&body=${text}">Odeslat e-mailem</a> <a class="btn2" style="color:#102a47!important;border-color:#102a47" href="https://m.me/100003011278257?ref=SLUZBY">Messenger</a>`;
 pay.scrollIntoView({behavior:'smooth'})});
