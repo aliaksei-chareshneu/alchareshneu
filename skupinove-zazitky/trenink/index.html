@@ -1,0 +1,26 @@
+<!doctype html><html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Zapsat se na trénink — Družina Moravy</title><style>
+*{box-sizing:border-box}body{margin:0;background:#061426;color:#f4efe3;font-family:system-ui,sans-serif;text-align:center}
+main{max-width:720px;margin:auto;padding:28px 18px 60px}h1{font-size:clamp(34px,8vw,58px);line-height:1.05;margin:10px 0}
+.big{font-size:clamp(26px,6vw,40px);font-weight:900;color:#d8b96e}.price{font-size:44px;font-weight:900}
+.qr{background:#fff;padding:14px;border-radius:20px;width:min(88vw,420px);margin:18px auto}.qr img{width:100%;display:block}
+.date{display:block;width:100%;margin:8px 0;padding:15px;border:1px solid #d8b96e;border-radius:14px;background:#0a203a;color:#f4efe3;font:inherit;font-weight:800;cursor:pointer;text-align:left}
+.date:hover,.date.on{background:#d8b96e;color:#061426}a{color:#d8b96e}footer{color:#b9c9dc;font-size:14px;line-height:1.6}
+</style></head><body><main>
+<p><a href="https://druzinamoravy.cz/">← Družina Moravy</a></p>
+<h1>Trénink</h1>
+<div class="big" id="label">Pondělí 21. 12. 2026</div>
+<div class="big" id="time">18:00–20:00</div>
+<p style="font-size:22px">Dukelská třída 157/44, Brno</p>
+<div class="price" id="price">240 Kč</div>
+<div class="qr"><img id="qr" src="qr-2026-12-21.svg" alt="QR platba za trénink"></div>
+<p>Naskenuj QR v bankovní aplikaci. Místo drží platba.<br>Variabilní symbol: <b id="vs">2026122107</b></p>
+<p>Po zaplacení napiš jméno: <a href="https://m.me/100003011278257?ref=TRENINK">Messenger</a> · <a href="mailto:chereshnev.biochem@gmail.com">chereshnev.biochem@gmail.com</a></p>
+<h2>Nemůžeš v tento den?</h2><button class="date" data-iso="2026-12-23" data-label="Středa 23. 12. 2026" data-time="17:00–19:00" data-price="240" data-vs="2026122307">Středa 23. 12. 2026 · 17:00–19:00 · 240 Kč</button><button class="date" data-iso="2026-12-26" data-label="Sobota 26. 12. 2026" data-time="18:00–20:00" data-price="240" data-vs="2026122607">Sobota 26. 12. 2026 · 18:00–20:00 · 240 Kč</button><button class="date" data-iso="2026-12-28" data-label="Pondělí 28. 12. 2026" data-time="18:00–20:00" data-price="240" data-vs="2026122807">Pondělí 28. 12. 2026 · 18:00–20:00 · 240 Kč</button>
+<h2>Kalendář — leden</h2><button class="date" data-iso="2027-01-04" data-label="Pondělí 4. 1. 2027" data-time="18:00–20:00" data-price="300" data-vs="2027010407">Pondělí 4. 1. 2027 · 18:00–20:00 · 300 Kč</button><button class="date" data-iso="2027-01-09" data-label="Sobota 9. 1. 2027" data-time="18:00–20:00" data-price="300" data-vs="2027010907">Sobota 9. 1. 2027 · 18:00–20:00 · 300 Kč</button><button class="date" data-iso="2027-01-11" data-label="Pondělí 11. 1. 2027" data-time="18:00–20:00" data-price="300" data-vs="2027011107">Pondělí 11. 1. 2027 · 18:00–20:00 · 300 Kč</button><button class="date" data-iso="2027-01-16" data-label="Sobota 16. 1. 2027" data-time="18:00–20:00" data-price="300" data-vs="2027011607">Sobota 16. 1. 2027 · 18:00–20:00 · 300 Kč</button><button class="date" data-iso="2027-01-18" data-label="Pondělí 18. 1. 2027" data-time="18:00–20:00" data-price="300" data-vs="2027011807">Pondělí 18. 1. 2027 · 18:00–20:00 · 300 Kč</button><button class="date" data-iso="2027-01-23" data-label="Sobota 23. 1. 2027" data-time="18:00–20:00" data-price="300" data-vs="2027012307">Sobota 23. 1. 2027 · 18:00–20:00 · 300 Kč</button><button class="date" data-iso="2027-01-25" data-label="Pondělí 25. 1. 2027" data-time="18:00–20:00" data-price="300" data-vs="2027012507">Pondělí 25. 1. 2027 · 18:00–20:00 · 300 Kč</button><button class="date" data-iso="2027-01-30" data-label="Sobota 30. 1. 2027" data-time="18:00–20:00" data-price="300" data-vs="2027013007">Sobota 30. 1. 2027 · 18:00–20:00 · 300 Kč</button>
+<footer><p>Pořadatel a příjemce platby: Aliaksei Chareshneu, OSVČ, IČO 23041625. Vybavení půjčíme, přijď přesně na začátek. Zrušení nejméně 48 hodin předem: vrácení nebo přesun; později jeden přesun.</p></footer>
+</main><script>
+document.querySelectorAll('.date').forEach(function(b){b.onclick=function(){
+document.querySelectorAll('.date').forEach(function(x){x.classList.remove('on')});b.classList.add('on');
+label.textContent=b.dataset.label;time.textContent=b.dataset.time;price.textContent=b.dataset.price+' Kč';vs.textContent=b.dataset.vs;qr.src='qr-'+b.dataset.iso+'.svg';
+window.scrollTo({top:0,behavior:'smooth'});}});
+</script></body></html>
