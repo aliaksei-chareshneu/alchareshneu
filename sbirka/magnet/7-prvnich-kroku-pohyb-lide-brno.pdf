@@ -1,0 +1,178 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [7 0 R 9 0 R 11 0 R] /Count 3 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding << /Type /Encoding /BaseEncoding /WinAnsiEncoding /Differences [128 /aacute 129 /ccaron 130 /dcaron 131 /eacute 132 /ecaron 133 /iacute 134 /ncaron 135 /oacute 136 /rcaron 137 /scaron 138 /tcaron 139 /uacute 140 /uring 141 /yacute 142 /zcaron 143 /Aacute 144 /Ccaron 145 /Dcaron 146 /Eacute 147 /Ecaron 148 /Iacute 149 /Ncaron 150 /Oacute 151 /Rcaron 152 /Scaron 153 /Tcaron 154 /Uacute 155 /Uring 156 /Yacute 157 /Zcaron 158 /endash 159 /emdash 160 /quotedblbase 161 /quotedblleft 162 /quotedblright 163 /periodcentered 164 /bullet 165 /Euro] >> /ToUnicode 5 0 R >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding << /Type /Encoding /BaseEncoding /WinAnsiEncoding /Differences [128 /aacute 129 /ccaron 130 /dcaron 131 /eacute 132 /ecaron 133 /iacute 134 /ncaron 135 /oacute 136 /rcaron 137 /scaron 138 /tcaron 139 /uacute 140 /uring 141 /yacute 142 /zcaron 143 /Aacute 144 /Ccaron 145 /Dcaron 146 /Eacute 147 /Ecaron 148 /Iacute 149 /Ncaron 150 /Oacute 151 /Rcaron 152 /Scaron 153 /Tcaron 154 /Uacute 155 /Uring 156 /Yacute 157 /Zcaron 158 /endash 159 /emdash 160 /quotedblbase 161 /quotedblleft 162 /quotedblright 163 /periodcentered 164 /bullet 165 /Euro] >> /ToUnicode 5 0 R >>
+endobj
+5 0 obj
+<< /Length 776 >>
+stream
+/CIDInit /ProcSet findresource begin
+12 dict begin
+begincmap
+/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def
+/CMapName /Adobe-Identity-UCS def
+/CMapType 2 def
+1 begincodespacerange
+<00> <FF>
+endcodespacerange
+38 beginbfchar
+<80> <00E1>
+<81> <010D>
+<82> <010F>
+<83> <00E9>
+<84> <011B>
+<85> <00ED>
+<86> <0148>
+<87> <00F3>
+<88> <0159>
+<89> <0161>
+<8A> <0165>
+<8B> <00FA>
+<8C> <016F>
+<8D> <00FD>
+<8E> <017E>
+<8F> <00C1>
+<90> <010C>
+<91> <010E>
+<92> <00C9>
+<93> <011A>
+<94> <00CD>
+<95> <0147>
+<96> <00D3>
+<97> <0158>
+<98> <0160>
+<99> <0164>
+<9A> <00DA>
+<9B> <016E>
+<9C> <00DD>
+<9D> <017D>
+<9E> <2013>
+<9F> <2014>
+<A0> <201E>
+<A1> <201C>
+<A2> <201D>
+<A3> <00B7>
+<A4> <2022>
+<A5> <20AC>
+endbfchar
+endcmap
+CMapName currentdict /CMap defineresource pop
+end
+end
+endstream
+endobj
+6 0 obj
+<< /Length 4300 >>
+stream
+0.043 0.165 0.357 rg 0 694 595 148 re f
+0.949 0.761 0 rg 0 686 595 8 re f
+BT /F2 10 Tf 0.949 0.761 0 rg 42 800 Td (DRU\235INA MORAVY \243 BRNO) Tj ET
+BT /F2 27 Tf 1 1 1 rg 42 770 Td (7 prvn\205ch krok\214) Tj ET
+BT /F2 27 Tf 1 1 1 rg 42 738 Td (k pohybu a lidem v Brn\204) Tj ET
+BT /F1 12 Tf 0.086 0.125 0.18 rg 42 646 Td (Kr\200tk\215 pl\200n pro \201lov\204ka, kter\215 nem\200 \201as, nem\200 s k\215m j\205t a styd\205 se p\210ij\205t s\200m. Bez) Tj ET
+BT /F1 12 Tf 0.086 0.125 0.18 rg 42 630 Td (posilovny, bez vlastn\205 v\215bavy a bez sh\200n\204n\205 lid\205. Ka\216d\215 krok \210e\211\205 jednu konkr\203tn\205 v\204c) Tj ET
+BT /F1 12 Tf 0.086 0.125 0.18 rg 42 614 Td (\237 a posledn\205 je p\210esn\215 prvn\205 krok do hotov\203 party.) Tj ET
+BT /F2 14 Tf 0.043 0.165 0.357 rg 42 581 Td (1. Nem\200\211 \201as? Zmen\211i krok, ne c\205l) Tj ET
+BT /F1 11.5 Tf 0.086 0.125 0.18 rg 42 560 Td (Bolest: \240a\216 budu m\205t voln\215 v\205kend\241 znamen\200 nikdy. Pohyb, kter\215 vydr\216\205, se vejde do) Tj ET
+BT /F1 11.5 Tf 0.086 0.125 0.18 rg 42 545 Td (jednoho ve\201era v t\215dnu.) Tj ET
+BT /F2 11.5 Tf 0.043 0.165 0.357 rg 42 527 Td (Dnes: zablokuj si v kalend\200\210i jeden pevn\215 ve\201er t\215dn\204 na 2 hodiny. Ne \240n\204kdy\241 \237) Tj ET
+BT /F2 11.5 Tf 0.043 0.165 0.357 rg 42 512 Td (konkr\203tn\205 den a hodinu.) Tj ET
+BT /F2 14 Tf 0.043 0.165 0.357 rg 42 484 Td (2. Nem\200\211 s k\215m j\205t? Jdi tam, kde parta u\216 je) Tj ET
+BT /F1 11.5 Tf 0.086 0.125 0.18 rg 42 464 Td (Bolest: domlouvat kamar\200dy je druh\200 pr\200ce. Hotov\200 parta znamen\200, \216e lid\203, v\215bava i) Tj ET
+BT /F1 11.5 Tf 0.086 0.125 0.18 rg 42 448 Td (program u\216 na m\205st\204 jsou \237 ty jen p\210ijde\211.) Tj ET
+BT /F2 11.5 Tf 0.043 0.165 0.357 rg 42 430 Td (Dnes: vyber aktivitu, kam se chod\205 pravideln\204 a nov\200\201ci jsou norm\200ln\205, ne v\215jimka.) Tj ET
+BT /F2 14 Tf 0.043 0.165 0.357 rg 42 403 Td (3. Styd\205\211 se p\210ij\205t s\200m? P\210iprav si jednu v\204tu) Tj ET
+BT /F1 11.5 Tf 0.086 0.125 0.18 rg 42 382 Td (Bolest: strach nen\205 z pohybu, ale z prvn\205ch 30 sekund u dve\210\205. Jedna v\204ta sta\201\205: \240Ahoj,) Tj ET
+BT /F1 11.5 Tf 0.086 0.125 0.18 rg 42 367 Td (jsem tu poprv\203.\241 Zbytek je na po\210adateli.) Tj ET
+BT /F2 11.5 Tf 0.043 0.165 0.357 rg 42 349 Td (Dnes: napi\211 si tu v\204tu do telefonu. V\205c nepot\210ebuje\211.) Tj ET
+BT /F2 14 Tf 0.043 0.165 0.357 rg 42 321 Td (4. Z\200da a o\201i z obrazovky? Vym\204\206 sezen\205 za hru) Tj ET
+BT /F1 11.5 Tf 0.086 0.125 0.18 rg 42 301 Td (Bolest: cel\215 den u po\201\205ta\201e a telefonu. Pom\200h\200 pohyb, u kter\203ho zapomene\211, \216e cvi\201\205\211 \237) Tj ET
+BT /F1 11.5 Tf 0.086 0.125 0.18 rg 42 285 Td (hra, souboj, v\215let, ne po\201\205t\200n\205 opakov\200n\205.) Tj ET
+BT /F2 11.5 Tf 0.043 0.165 0.357 rg 42 268 Td (Dnes: 20 minut venku bez telefonu. Jen ch\214ze. Hlava se p\210epne rychleji, ne\216 \201ek\200\211.) Tj ET
+BT /F2 14 Tf 0.043 0.165 0.357 rg 42 240 Td (5. Boj\205\211 se, \216e bude\211 nejslab\211\205? Cht\204j p\200r se zku\211en\215m) Tj ET
+BT /F1 11.5 Tf 0.086 0.125 0.18 rg 42 219 Td (Bolest: nov\200\201ek mezi nov\200\201ky se nic nenau\201\205 a nov\200\201ek s\200m proti v\211em ute\201e. Spr\200vn\215) Tj ET
+BT /F1 11.5 Tf 0.086 0.125 0.18 rg 42 204 Td (form\200t: ka\216d\215 nov\200\201ek v p\200ru se zku\211en\215m, tempo podle tebe.) Tj ET
+BT /F2 11.5 Tf 0.043 0.165 0.357 rg 42 186 Td (Dnes: u ka\216d\203 aktivity, kterou zva\216uje\211, se zeptej: \240Jak pracujete s \213pln\215mi) Tj ET
+BT /F2 11.5 Tf 0.043 0.165 0.357 rg 42 171 Td (za\201\200te\201n\205ky?\241) Tj ET
+BT /F2 14 Tf 0.043 0.165 0.357 rg 42 143 Td (6. Nev\205\211, co si vz\205t? Spr\200vn\200 odpov\204\202 je: skoro nic) Tj ET
+BT /F1 11.5 Tf 0.086 0.125 0.18 rg 42 122 Td (Bolest: v\215bava jako z\200minka. Dobr\215 prvn\205 krok: me\201, \211t\205t a ochrann\203 vybaven\205 na m\205st\204,) Tj ET
+BT /F1 11.5 Tf 0.086 0.125 0.18 rg 42 107 Td (ty jen sportovn\205 oble\201en\205, pevn\203 boty a vodu.) Tj ET
+BT /F2 11.5 Tf 0.043 0.165 0.357 rg 42 89 Td (Dnes: p\210iprav si ta\211ku na jeden ve\201er. Hotovo je lep\211\205 ne\216 dokonal\203.) Tj ET
+BT /F1 8 Tf 0.3 0.35 0.42 rg 42 30 Td (Dru\216ina Moravy \243 Brno \243 strana 1) Tj ET
+endstream
+endobj
+7 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 6 0 R >>
+endobj
+8 0 obj
+<< /Length 678 >>
+stream
+BT /F2 14 Tf 0.043 0.165 0.357 rg 42 792 Td (7. Rozhodni se dnes, ne \240po V\200noc\205ch\241) Tj ET
+BT /F1 11.5 Tf 0.086 0.125 0.18 rg 42 771 Td (Bolest: odkl\200d\200n\205 na leden je nejdra\216\211\205 zvyk. M\205sto se dr\216\205 platbou, ne slibem \237 a) Tj ET
+BT /F1 11.5 Tf 0.086 0.125 0.18 rg 42 756 Td (rozhodnut\205 m\200 term\205n.) Tj ET
+BT /F2 11.5 Tf 0.043 0.165 0.357 rg 42 738 Td (Dnes: napi\211 ANO nebo NE na konkr\203tn\205 term\205n n\205\216e. Ob\204 odpov\204di jsou v po\210\200dku.) Tj ET
+BT /F2 11.5 Tf 0.043 0.165 0.357 rg 42 723 Td (Ml\201en\205 nen\205.) Tj ET
+BT /F1 8 Tf 0.3 0.35 0.42 rg 42 30 Td (Dru\216ina Moravy \243 Brno \243 strana 2) Tj ET
+endstream
+endobj
+9 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 8 0 R >>
+endobj
+10 0 obj
+<< /Length 2882 >>
+stream
+BT /F2 18 Tf 0.043 0.165 0.357 rg 42 800 Td (Tv\214j prvn\205 krok: hotov\200 parta v Brn\204) Tj ET
+BT /F1 12 Tf 0.086 0.125 0.18 rg 42 770 Td (St\210edov\204k\200 Morava v Brn\204. Me\201 a \211t\205t do ruky, m\204kk\203 zbran\204, nov\200\201ek v\216dy v p\200ru se) Tj ET
+BT /F1 12 Tf 0.086 0.125 0.18 rg 42 754 Td (zku\211en\215m. P\210ij\205t s\200m je norm\200ln\205 \237 v\204t\211ina tak za\201\205nala. Vybaven\205 je na m\205st\204, sta\201\205) Tj ET
+BT /F1 12 Tf 0.086 0.125 0.18 rg 42 737 Td (sportovn\205 oble\201en\205, pevn\203 boty a voda.) Tj ET
+BT /F2 13 Tf 0.043 0.165 0.357 rg 42 711 Td (Nejbli\216\211\205 term\205ny) Tj ET
+BT /F1 12 Tf 0.086 0.125 0.18 rg 42 690 Td (\244 St\210eda 23. 12. 2026, 17:00\23619:00, okol\205 Nov\203 Zbrojovky \237 prvn\205 tr\203nink 240 K\201.) Tj ET
+BT /F1 12 Tf 0.086 0.125 0.18 rg 42 673 Td (ANO/NE do \213ter\215 22. 12. 18:00.) Tj ET
+BT /F1 12 Tf 0.086 0.125 0.18 rg 42 653 Td (\244 Sobota 26. 12. 2026, 18:00\23620:00, okol\205 Nov\203 Zbrojovky \237 prvn\205 tr\203nink 240 K\201.) Tj ET
+BT /F1 12 Tf 0.086 0.125 0.18 rg 42 637 Td (ANO/NE do st\210edy 23. 12. 18:00.) Tj ET
+BT /F1 12 Tf 0.086 0.125 0.18 rg 42 617 Td (\244 Od ledna 2027: prvn\205 tr\203nink 300 K\201, Starter 4 \(4 n\200v\211t\204vy / 30 dn\205\) 1 000 K\201.) Tj ET
+BT /F1 12 Tf 0.086 0.125 0.18 rg 42 601 Td (Rodi\201e s d\204tmi 14+: Starter 4 lze p\210i spln\204n\205 podm\205nek hradit rodi\201ovsk\215mi vouchery) Tj ET
+BT /F1 12 Tf 0.086 0.125 0.18 rg 42 584 Td (Brno iD \(200 K\201 rodi\201 + 800 kredit\214\).) Tj ET
+BT /F2 13 Tf 0.043 0.165 0.357 rg 42 558 Td (Jak si m\205sto zajistit) Tj ET
+BT /F1 12 Tf 0.086 0.125 0.18 rg 42 537 Td (Napi\211 MAGNET nebo TR\222NINK do koment\200\210e \201i zpr\200vy a vyber st\210edu, nebo sobotu. Po tv\203m) Tj ET
+BT /F1 12 Tf 0.086 0.125 0.18 rg 42 520 Td (ANO ti hned po\211leme QR k\207d k platb\204; m\205sto je tvoje po platb\204 a p\210esn\215 bod srazu) Tj ET
+BT /F1 12 Tf 0.086 0.125 0.18 rg 42 504 Td (po\211leme po platb\204. Dotaz nen\205 rezervace.) Tj ET
+BT /F2 13 Tf 0.043 0.165 0.357 rg 42 478 Td (Checklist na prvn\205 ve\201er) Tj ET
+BT /F1 12 Tf 0.086 0.125 0.18 rg 42 456 Td ([ ] Sportovn\205 oble\201en\205    [ ] Pevn\203 uzav\210en\203 boty    [ ] Voda) Tj ET
+BT /F1 12 Tf 0.086 0.125 0.18 rg 42 438 Td ([ ] Jedna v\204ta: \240Ahoj, jsem tu poprv\203.\241    [ ] ANO/NE poslan\203 v term\205nu) Tj ET
+BT /F1 10 Tf 0.3 0.35 0.42 rg 42 410 Td (Dru\216ina Moravy / BrnoWalkers, Brno. Kontakt: chereshnev.biochem@gmail.com. Tento PDF jsi dostal\(a\)) Tj ET
+BT /F1 10 Tf 0.3 0.35 0.42 rg 42 397 Td (v\215m\204nou za kontakt; pozv\200nky pos\205l\200me jen s tv\215m souhlasem a odhl\200sit se m\214\216e\211 kdykoli odpov\204d\205 na) Tj ET
+BT /F1 10 Tf 0.3 0.35 0.42 rg 42 383 Td (e-mail.) Tj ET
+BT /F1 8 Tf 0.3 0.35 0.42 rg 42 30 Td (Dru\216ina Moravy \243 Brno \243 strana 3) Tj ET
+endstream
+endobj
+11 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 10 0 R >>
+endobj
+xref
+0 12
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000128 00000 n 
+0000000772 00000 n 
+0000001421 00000 n 
+0000002248 00000 n 
+0000006600 00000 n 
+0000006736 00000 n 
+0000007465 00000 n 
+0000007601 00000 n 
+0000010536 00000 n 
+trailer
+<< /Size 12 /Root 1 0 R >>
+startxref
+10674
+%%EOF
