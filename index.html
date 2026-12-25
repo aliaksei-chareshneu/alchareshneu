@@ -19,6 +19,13 @@ form{background:#fff;color:#102a47;border-radius:18px;padding:20px;display:grid;
 label{font-weight:700}input,select,textarea{width:100%;padding:12px;border:1px solid #b8c4d4;border-radius:10px;font:inherit}
 #pay{display:none;background:#eaf6ec;color:#12351c;border-radius:14px;padding:16px}
 footer{border-top:1px solid #ffffff2b;padding:24px 16px;color:#b9c9dc}.foot{max-width:1080px;margin:auto;display:flex;gap:14px;flex-wrap:wrap}
+.ix{background:#0a2340;border:1px solid #d8b96e55;border-radius:20px;padding:20px;margin:18px 0}.ix h3{margin:0 0 6px;font-size:24px}.ix .out{font-size:22px;font-weight:900;color:#f2d57e}
+.ix input[type=range]{accent-color:#c9a227;padding:0}.chips{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.chip{background:#12365d;color:#fff;border:1px solid #d8b96e88;border-radius:999px;padding:10px 14px;font:inherit;font-weight:700;cursor:pointer}
+.chip[aria-pressed=true]{background:#c9a227;color:#102a47}.dates{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+.datecard{text-align:left;background:#12365d;color:#fff;border:2px solid #ffffff33;border-radius:16px;padding:14px;font:inherit;cursor:pointer}
+.datecard[aria-pressed=true]{border-color:#c9a227;background:#1a4a7a}.datecard b{display:block}
+details{background:#12365d;border:1px solid #ffffff2b;border-radius:14px;padding:14px 16px;margin:10px 0}summary{cursor:pointer;font-weight:800}
 @media(max-width:560px){nav{gap:8px;padding:9px 10px}nav a{font-size:13px}.logo{font-size:14px}.btn{padding:10px 12px}}
 </style></head><body>
 <header><nav><a class="logo" href="./">ALIAKSEI <b>CHARESHNEU</b></a><span class="sp"></span>
@@ -81,12 +88,41 @@ footer{border-top:1px solid #ffffff2b;padding:24px 16px;color:#b9c9dc}.foot{max-
 <div class="card"><b>3. Přijď</b><p>Místo je tvoje až po platbě a přesný bod pošleme po platbě, vybavení i lidé už tam budou. B2C 100 % předem, B2B 50 % záloha a 50 % po akci. Zrušení 48 hodin předem vrácení nebo přesun, později jeden přesun.</p></div>
 </div>
 
+<h2 id="kalkulacka">Kalkulačka skupiny</h2><p class="muted">Posuň počet lidí a hned vidíš cenu. 90 minut, měkké bezpečné zbraně, žádná ocel, vybavení a vedoucí v ceně. Klient platí zálohu, partner neplatí nic.</p>
+<section class="ix"><h3>Kolik vás bude?</h3><label>Počet lidí: <b id="calcN">10</b><input id="calcRange" type="range" min="4" max="20" value="10"></label>
+<div class="chips"><button type="button" class="chip" data-kind="inst" aria-pressed="false">Škola / instituce</button><button type="button" class="chip" data-kind="group" aria-pressed="true">Firma / oslava</button></div>
+<p class="out" id="calcOut">7 900 Kč</p><p id="calcNote">Skupina 8–12 lidí, 790 Kč na osobu. Záloha 50 % předem, zbytek po akci.</p>
+<a class="btn" href="#objednavka" id="calcBtn">Objednat tuto skupinu</a></section>
+
+<h2 id="vyber-terminu">Vyber si termín jedním kliknutím</h2><p class="muted">Klikni na kartu, formulář níže se předvyplní. Leden 2027: první trénink 300 Kč, Starter 4 za 1 000 Kč.</p>
+<section class="ix"><div class="dates" id="dateCards"></div><p class="out" id="dateOut">Vyber termín výše</p><p id="countOut"></p></section>
+
+<h2 id="kviz">Kvíz: co ti sedne?</h2><section class="ix"><h3>Tři otázky, jedna odpověď</h3>
+<p>1. Co tě nejvíc láká?</p><div class="chips" data-q="0"><button type="button" class="chip" data-v="trenink">Pohyb a parta</button><button type="button" class="chip" data-v="vylet">Příroda a výlet</button><button type="button" class="chip" data-v="skupina">Akce pro tým</button></div>
+<p>2. Kolik vás je?</p><div class="chips" data-q="1"><button type="button" class="chip" data-v="trenink">Jen já</button><button type="button" class="chip" data-v="vylet">2–4</button><button type="button" class="chip" data-v="skupina">8 a víc</button></div>
+<p>3. Kdy chceš začít?</p><div class="chips" data-q="2"><button type="button" class="chip" data-v="trenink">Tento týden</button><button type="button" class="chip" data-v="vylet">O víkendu</button><button type="button" class="chip" data-v="skupina">Plánujeme dopředu</button></div>
+<p class="out" id="quizOut">Odpověz na všechny tři otázky</p><a class="btn" href="#objednavka" id="quizBtn" style="display:none">Registrovat se</a></section>
+
+<h2 id="poukaz-builder">Postav si poukaz</h2><section class="ix"><h3>Poukaz jako dárek</h3>
+<div class="chips" id="voucherChips"><button type="button" class="chip" data-price="300" data-name="Poukaz první trénink, 300 Kč" aria-pressed="true">První trénink 300 Kč</button><button type="button" class="chip" data-price="1000" data-name="Poukaz Starter 4, 1 000 Kč" aria-pressed="false">Starter 4 · 1 000 Kč</button><button type="button" class="chip" data-price="7900" data-name="Poukaz skupina 8–12, 7 900 Kč" aria-pressed="false">Skupina 8–12 · 7 900 Kč</button><button type="button" class="chip" data-price="10900" data-name="Poukaz velká skupina 13–20, 10 900 Kč" aria-pressed="false">Velká skupina · 10 900 Kč</button></div>
+<label>Jméno obdarovaného<input id="voucherName" placeholder="např. pro Petra"></label>
+<p class="out" id="voucherOut">Poukaz první trénink · 300 Kč</p>
+<a class="btn" href="#objednavka" id="voucherBtn">Objednat poukaz a dostat QR</a></section>
+
+<h2 id="faq">Časté otázky</h2>
+<details><summary>Jsou zbraně bezpečné?</summary><p>Ano. Používáme jen měkké bezpečné zbraně, žádná ocel a žádné rány do hlavy. Vybavení půjčíme na místě.</p></details>
+<details><summary>Můžu přijít sám nebo sama?</summary><p>Ano, přijít sám je normální. Hotová parta už tu je a nováček nikdy není sám, vždycky ho spárujeme se zkušeným účastníkem.</p></details>
+<details><summary>Kolik stojí skupina?</summary><p>Instituce a školy 5 900 Kč, skupina 8–12 lidí 7 900 Kč, velká skupina 13–20 lidí 10 900 Kč. B2B záloha 50 % předem, zbytek po akci.</p></details>
+<details><summary>Kolik stojí trénink v lednu?</summary><p>Od ledna 2027 první trénink 300 Kč a Starter 4 za 1 000 Kč. Prosinec 2026 ještě 240 Kč a Starter 4 za 800 Kč.</p></details>
+<details><summary>Kde přesně to je?</summary><p>Brno, okolí Nové Zbrojovky. Přesný bod setkání posíláme až po platbě, místo držíme po platbě.</p></details>
+
 <h2 id="objednavka">Registrace na termín</h2><p class="muted">Vyber termín, odešli registraci a dostaneš QR k platbě. Místo držíme až po platbě.</p>
 <form id="f"><label>Jméno<input name="name" required autocomplete="name"></label>
 <label>E-mail nebo telefon<input name="contact" required autocomplete="email"></label>
 <label>Služba<select name="product" id="product">
-<option>Skupina 8–12, 7 900 Kč</option><option>Velká skupina 13–20, 10 900 Kč</option><option>Poukaz pro dva, 1 980 Kč</option>
-<option>První trénink, 240 Kč</option><option>Starter 4, 800 Kč</option><option>Babí lom, 390 Kč</option>
+<option>Skupina 8–12, 7 900 Kč</option><option>Velká skupina 13–20, 10 900 Kč</option><option>Instituce / škola, 5 900 Kč</option><option>Poukaz pro dva, 1 980 Kč</option>
+<option>První trénink, 240 Kč</option><option>Starter 4, 800 Kč</option><option>První trénink leden, 300 Kč</option><option>Starter 4 leden, 1 000 Kč</option><option>Babí lom, 390 Kč</option>
+<option>Poukaz první trénink, 300 Kč</option><option>Poukaz Starter 4, 1 000 Kč</option><option>Poukaz skupina 8–12, 7 900 Kč</option><option>Poukaz velká skupina 13–20, 10 900 Kč</option>
 <option>Doučování, cena ve zprávě</option><option>Life coaching, cena ve zprávě</option><option>Štíty a dřevo, cena ve zprávě</option>
 </select></label>
 <label>Počet lidí<input name="people" type="number" min="1" max="20" value="1"></label>
@@ -121,4 +157,43 @@ const text=`SLUZBY objednavka%0AJmeno: ${encodeURIComponent(d.get('name'))}%0AKo
 const pay=document.getElementById('pay');pay.style.display='block';
 pay.innerHTML=`<b>Termín: ${d.get('date')}</b><br><b>K platbě: ${price}</b><br>Dokonči registraci jedním kliknutím níže, QR k platbě ti pošleme okamžitě zprávou nebo e-mailem. Místo držíme až po platbě, přesný bod pošleme po platbě.<br><br><a class="btn" href="mailto:admin@druzinamoravy.cz?subject=SLUZBY%20objednavka&body=${text}">Odeslat e-mailem</a> <a class="btn2" style="color:#102a47!important;border-color:#102a47" href="https://m.me/100003011278257?ref=SLUZBY">Messenger</a>`;
 pay.scrollIntoView({behavior:'smooth'})});
+const fmt=n=>n.toLocaleString('cs-CZ')+' Kč';let calcKind='group';
+function calc(){const n=+document.getElementById('calcRange').value;document.getElementById('calcN').textContent=n;
+let price,prod;if(calcKind==='inst'&&n<=12){price=5900;prod='Instituce / škola, 5 900 Kč'}else if(n<=12){price=7900;prod='Skupina 8–12, 7 900 Kč'}else{price=10900;prod='Velká skupina 13–20, 10 900 Kč'}
+document.getElementById('calcOut').textContent=fmt(price);
+document.getElementById('calcNote').textContent=`${n} lidí, ${fmt(Math.round(price/n))} na osobu. Záloha 50 % = ${fmt(price/2)} předem, zbytek po akci. Měkké bezpečné zbraně, vybavení v ceně.`;
+document.getElementById('calcBtn').onclick=()=>{pick(prod);document.querySelector('[name=people]').value=n}}
+document.getElementById('calcRange').addEventListener('input',calc);
+document.querySelectorAll('[data-kind]').forEach(b=>b.onclick=()=>{calcKind=b.dataset.kind;document.querySelectorAll('[data-kind]').forEach(x=>x.setAttribute('aria-pressed',x===b));calc()});calc();
+const terms=[['Sobota 26. 12. 2026 18:00–20:00','První trénink, 240 Kč','2026-12-26T18:00:00+01:00','Michal a Mikhail už mají zaplaceno'],
+['Pondělí 28. 12. 2026 18:00–20:00','První trénink, 240 Kč','2026-12-28T18:00:00+01:00','parta už tam bude'],
+['Středa 30. 12. 2026 17:00–19:00','První trénink, 240 Kč','2026-12-30T17:00:00+01:00','děti 10–17 jen přes rodiče'],
+['Babí lom sobota 2. 1. 2027, sraz 09:30 Brno hlavní nádraží','Babí lom, 390 Kč','2027-01-02T09:30:00+01:00','minimum 4, předplatba do 31. 12.'],
+['Babí lom neděle 3. 1. 2027, sraz 09:30 Brno hlavní nádraží','Babí lom, 390 Kč','2027-01-03T09:30:00+01:00','minimum 4, předplatba do 31. 12.']];
+const dc=document.getElementById('dateCards');let chosen=null;
+terms.forEach(t=>{const b=document.createElement('button');b.type='button';b.className='datecard';b.setAttribute('aria-pressed','false');
+b.innerHTML=`<b>${t[0]}</b>${t[1].split(', ')[1]} · ${t[3]}`;
+b.onclick=()=>{chosen=t;dc.querySelectorAll('.datecard').forEach(x=>x.setAttribute('aria-pressed',x===b));
+document.getElementById('dateOut').textContent=t[0]+' · '+t[1];pick(t[1],t[0]);tick()};dc.appendChild(b)});
+function tick(){const el=document.getElementById('countOut');const target=chosen?new Date(chosen[2]):new Date(terms[0][2]);
+const ms=target-new Date();if(ms<=0){el.textContent='Termín už začal, vyber další kartu.';return}
+const d=Math.floor(ms/864e5),h=Math.floor(ms/36e5)%24,m=Math.floor(ms/6e4)%60;
+el.textContent=`Do ${chosen?'vybraného termínu':'nejbližšího tréninku'} zbývá ${d} d ${h} h ${m} min. Registrace je hotová až po platbě QR.`}
+tick();setInterval(tick,60000);
+const answers={};const quizMap={trenink:['První trénink, 240 Kč','Trénink v hotové partě, první návštěva 240 Kč, v lednu 300 Kč.'],
+vylet:['Babí lom, 390 Kč','Výlet Babí lom 390 Kč, sraz 09:30 Brno hlavní nádraží.'],
+skupina:['Skupina 8–12, 7 900 Kč','Skupina 8–12 za 7 900 Kč, velká 13–20 za 10 900 Kč, instituce 5 900 Kč.']};
+document.querySelectorAll('[data-q]').forEach(g=>g.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{
+answers[g.dataset.q]=b.dataset.v;g.querySelectorAll('.chip').forEach(x=>x.setAttribute('aria-pressed',x===b));
+if(Object.keys(answers).length<3)return;const score={trenink:0,vylet:0,skupina:0};
+Object.values(answers).forEach(v=>score[v]++);const win=Object.keys(score).sort((a,b)=>score[b]-score[a])[0];
+document.getElementById('quizOut').textContent=quizMap[win][1];
+const btn=document.getElementById('quizBtn');btn.style.display='inline-block';btn.onclick=()=>pick(quizMap[win][0])}));
+let voucher={price:300,name:'Poukaz první trénink, 300 Kč'};
+function voucherShow(){const who=document.getElementById('voucherName').value.trim();
+document.getElementById('voucherOut').textContent=voucher.name.replace(', ',' · ')+(who?` · pro: ${who}`:'');
+document.getElementById('voucherBtn').onclick=()=>{pick(voucher.name);if(who)document.querySelector('[name=note]').value='Poukaz pro: '+who}}
+document.querySelectorAll('#voucherChips .chip').forEach(b=>b.onclick=()=>{voucher={price:+b.dataset.price,name:b.dataset.name};
+document.querySelectorAll('#voucherChips .chip').forEach(x=>x.setAttribute('aria-pressed',x===b));voucherShow()});
+document.getElementById('voucherName').addEventListener('input',voucherShow);voucherShow();
 </script></body></html>
